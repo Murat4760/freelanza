@@ -1,0 +1,122 @@
+import React from 'react';
+import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { useAuth } from '../context/AuthContext';
+import { colors } from '../theme';
+import type {
+  AuthStackParamList,
+  BusinessStackParamList,
+  BusinessTabParamList,
+  FreelancerTabParamList,
+} from '../types/navigation';
+import LoadingView from '../components/LoadingView';
+import AuthScreen from '../screens/auth/AuthScreen';
+import RoleSelectionScreen from '../screens/auth/RoleSelectionScreen';
+import MyGigsScreen from '../screens/business/MyGigsScreen';
+import GigDetailScreen from '../screens/business/GigDetailScreen';
+import PostGigScreen from '../screens/business/PostGigScreen';
+import BrowseGigsScreen from '../screens/freelancer/BrowseGigsScreen';
+import ProfileScreen from '../screens/shared/ProfileScreen';
+
+const AuthStack = createNativeStackNavigator<AuthStackParamList>();
+const BusinessStack = createNativeStackNavigator<BusinessStackParamList>();
+const BusinessTab = createBottomTabNavigator<BusinessTabParamList>();
+const FreelancerTab = createBottomTabNavigator<FreelancerTabParamList>();
+
+function BusinessGigsNavigator() {
+  return (
+    <BusinessStack.Navigator>
+      <BusinessStack.Screen
+        name="MyGigs"
+        component={MyGigsScreen}
+        options={{ title: 'My Gigs' }}
+      />
+      <BusinessStack.Screen
+        name="GigDetail"
+        component={GigDetailScreen}
+        options={({ route }) => ({ title: route.params.gigTitle })}
+      />
+      <BusinessStack.Screen
+        name="PostGig"
+        component={PostGigScreen}
+        options={{ title: 'Post a Gig', presentation: 'modal' }}
+      />
+    </BusinessStack.Navigator>
+  );
+}
+
+export default function RootNavigator() {
+  const { session, profile, initializing } = useAuth();
+
+  if (initializing) return <LoadingView />;
+
+  if (!session) {
+    return (
+      <AuthStack.Navigator screenOptions={{ headerShown: false }}>
+        <AuthStack.Screen name="Auth" component={AuthScreen} />
+      </AuthStack.Navigator>
+    );
+  }
+
+  // Signed in but no profile row yet: happens right after signup (and as a
+  // recovery path if profile creation previously failed).
+  if (!profile) {
+    return (
+      <AuthStack.Navigator screenOptions={{ headerShown: false }}>
+        <AuthStack.Screen name="RoleSelection" component={RoleSelectionScreen} />
+      </AuthStack.Navigator>
+    );
+  }
+
+  if (profile.role === 'business') {
+    return (
+      <BusinessTab.Navigator screenOptions={{ tabBarActiveTintColor: colors.primary }}>
+        <BusinessTab.Screen
+          name="MyGigsTab"
+          component={BusinessGigsNavigator}
+          options={{
+            headerShown: false,
+            title: 'My Gigs',
+            tabBarIcon: ({ color, size }) => (
+              <Ionicons name="briefcase-outline" color={color} size={size} />
+            ),
+          }}
+        />
+        <BusinessTab.Screen
+          name="Profile"
+          component={ProfileScreen}
+          options={{
+            tabBarIcon: ({ color, size }) => (
+              <Ionicons name="person-circle-outline" color={color} size={size} />
+            ),
+          }}
+        />
+      </BusinessTab.Navigator>
+    );
+  }
+
+  return (
+    <FreelancerTab.Navigator screenOptions={{ tabBarActiveTintColor: colors.primary }}>
+      <FreelancerTab.Screen
+        name="BrowseGigs"
+        component={BrowseGigsScreen}
+        options={{
+          title: 'Browse Gigs',
+          tabBarIcon: ({ color, size }) => (
+            <Ionicons name="search-outline" color={color} size={size} />
+          ),
+        }}
+      />
+      <FreelancerTab.Screen
+        name="Profile"
+        component={ProfileScreen}
+        options={{
+          tabBarIcon: ({ color, size }) => (
+            <Ionicons name="person-circle-outline" color={color} size={size} />
+          ),
+        }}
+      />
+    </FreelancerTab.Navigator>
+  );
+}

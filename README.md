@@ -1,0 +1,123 @@
+# Freelanza
+
+Beta V1 of a two-sided gig marketplace mobile app. Local business owners post service gigs (web dev, UGC/content, social media, other); freelancers browse open gigs and tap **I'm Interested**.
+
+## Features
+
+**Business owners**
+
+- Sign up → one-time role selection → role-specific home
+- Post gigs (category picker: web dev, UGC/content, social media, other) via floating **+**
+- **My Gigs** tab: list with status badge + interest counts
+- Tap a gig for detail + names of interested freelancers
+- **Profile** tab: name, role, logout
+
+**Freelancers**
+
+- Sign up → one-time role selection → role-specific home
+- **Browse Gigs** tab: open gigs, newest first, pull-to-refresh
+- **I'm Interested** button locks to **Interested ✓** after tapping
+- Duplicate interest taps blocked by a DB unique constraint
+- **Profile** tab
+
+## Tech stack
+
+- Expo SDK 57 (managed workflow, runs in Expo Go)
+- React Native 0.86
+- TypeScript
+- Supabase (email/password auth + Postgres with RLS)
+- React Navigation (native stack + bottom tabs)
+
+## Prerequisites
+
+- Node 20+
+- Expo Go installed on your phone
+- Free Supabase account (supabase.com)
+
+## Setup
+
+1. Install dependencies:
+
+   ```bash
+   npm install
+   ```
+
+2. Create and configure a Supabase project — full walkthrough in [`SUPABASE_SETUP.md`](SUPABASE_SETUP.md). Short version:
+   - Create a project at supabase.com
+   - Open the SQL Editor, paste and run `supabase/schema.sql` (once)
+   - Recommended for beta: in Authentication settings, disable email confirmation so signup logs straight in. If left ON, users must confirm via email before logging in — the app handles this with a "check your email" message
+   - Copy the Project URL + anon/publishable key from the project's API settings into `.env`
+
+3. Configure environment:
+
+   ```bash
+   cp .env.example .env
+   ```
+
+   Set `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_ANON_KEY`. Use the anon public key ONLY — never `service_role`.
+
+4. Start:
+
+   ```bash
+   npx expo start
+   ```
+
+   Scan the QR code with Expo Go (Android) or Camera (iOS). Phone and computer must be on the same network.
+
+> Changed `.env`? Restart with `npx expo start -c`.
+
+## Project structure
+
+```
+App.tsx                     # providers + navigation
+src/
+  lib/
+    supabase.ts             # Supabase client
+  context/
+    AuthContext.tsx         # session + profile state
+  navigation/
+    RootNavigator.tsx       # auth gate: no session -> Auth; session without profile -> RoleSelection;
+                            #   then business tabs or freelancer tabs by role
+  screens/
+    auth/                   # signup / login / check-your-email
+    business/               # business-owner tab screens
+    freelancer/             # freelancer tab screens
+    shared/                 # screens used by both roles
+  components/               # shared UI
+  types/                    # shared TypeScript types
+supabase/
+  schema.sql                # tables + RLS policies — run once in the Supabase SQL editor
+```
+
+## Scope
+
+### In V1
+
+- Email/password auth with one-time role selection (Business Owner / Looking for Work + full name); login skips role selection
+- Gig posting by category, gig listing with status + interest counts
+- Interest expression by freelancers; owners see interested freelancer names on their own gigs
+- RLS on all three tables
+
+### Explicitly out of scope (by design)
+
+- Payments
+- Chat
+- Ratings
+- Push notifications
+- Password reset
+
+## Testing the two-sided flow
+
+Requires two accounts (two devices, or log out between roles):
+
+1. **Account A**: sign up → select **Business Owner**, enter full name.
+2. **Account B**: sign up → select **Looking for Work**, enter full name.
+3. As A: go to **My Gigs**, tap the floating **+**, post a gig.
+4. As B: go to **Browse Gigs** (feed is newest-first; pull to refresh), find the gig, tap **I'm Interested** — the button locks to **Interested ✓**.
+5. As A: tap the gig in **My Gigs** → Account B's name appears in the interested-freelancer list.
+
+Quick sanity checks while you're at it:
+
+- The interest button locks to **Interested ✓** and stays locked across refreshes (the DB unique constraint backs it up if the same account taps from another device).
+- A can only read interests on their own gigs; other businesses' interest lists are invisible (RLS).
+- Logging back in skips role selection.
