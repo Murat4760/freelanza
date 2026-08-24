@@ -1,5 +1,12 @@
--- Freelanza V1 schema — run this whole file once in the Supabase SQL Editor
--- (Dashboard → SQL Editor → New query → paste → Run) BEFORE first app launch.
+-- Freelanza schema — cumulative reference (V1 + V2 combined). For a brand new
+-- project, run this whole file once in the Supabase SQL Editor (Dashboard →
+-- SQL Editor → New query → paste → Run) BEFORE first app launch.
+--
+-- This project's Supabase source of truth for CLI/GitHub-integration tooling
+-- is supabase/migrations/ (one file per applied change, matching Supabase's
+-- migration history exactly) — this file is a flattened copy kept for the
+-- manual paste-and-run setup path. If you add a migration, add a new file
+-- under supabase/migrations/ AND append the same SQL here.
 --
 -- Security model follows supabase-rls WRITE mode: every table gets RLS in the
 -- same migration that creates it, one policy per operation, scoped roles,
