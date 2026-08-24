@@ -106,6 +106,15 @@ supabase/
 - Push notifications
 - Password reset
 
+## Demo data
+
+`scripts/seed-demo-data.sql` seeds 9 named demo accounts (businesses +
+freelancers, all `(demo)`-suffixed, one shared password) plus realistic gigs
+and interests — useful for showing the app to people without an empty state.
+This data is currently live on the Supabase project. **Wipe it before real
+public launch** (a shared demo password across named accounts is fine for a
+demo, not for production) — the script's header has the exact cleanup query.
+
 ## Testing the two-sided flow
 
 Requires two accounts (two devices, or log out between roles):

@@ -16,6 +16,11 @@
 -- All emails are on the fake .demo TLD on purpose, so nothing here can ever
 -- land in a real inbox (password reset, etc.) if someone ever triggers one.
 --
+-- >>> STATUS: currently seeded on the live project, kept on purpose for now
+-- >>> (useful for demoing the app to people). MUST be wiped before real
+-- >>> public launch — a shared password across 9 named accounts is fine for
+-- >>> a demo, not for production. Run the cleanup block below at that point.
+--
 -- To remove all of this later (before real users join), run:
 --   delete from public.interests where freelancer_id in (select id from public.profiles where full_name like '%(demo)%');
 --   delete from public.gigs where business_id in (select id from public.profiles where full_name like '%(demo)%');
