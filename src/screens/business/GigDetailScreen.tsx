@@ -1,9 +1,10 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import Badge from '../../components/Badge';
 import Button from '../../components/Button';
+import ErrorText from '../../components/ErrorText';
 import LoadingView from '../../components/LoadingView';
 import { categoryLabel } from '../../lib/categories';
 import { supabase } from '../../lib/supabase';
@@ -36,6 +37,8 @@ export default function GigDetailScreen({ route }: Props) {
   const [interests, setInterests] = useState<InterestRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [closing, setClosing] = useState(false);
+  const [closeError, setCloseError] = useState<string | null>(null);
 
   const load = useCallback(async (): Promise<void> => {
     setLoading(true);
@@ -67,6 +70,35 @@ export default function GigDetailScreen({ route }: Props) {
     void load();
   }, [load]);
 
+  const closeGig = useCallback(async (): Promise<void> => {
+    setClosing(true);
+    setCloseError(null);
+    // RLS (gigs_upd_own) already restricts this to the owner's rows.
+    const { data, error: updateError } = await supabase
+      .from('gigs')
+      .update({ status: 'closed' })
+      .eq('id', gigId)
+      .select()
+      .single();
+    if (updateError) {
+      setCloseError(updateError.message);
+    } else {
+      setGig(data as unknown as Gig);
+    }
+    setClosing(false);
+  }, [gigId]);
+
+  const confirmClose = useCallback(() => {
+    Alert.alert(
+      'Close this gig?',
+      'Freelancers will no longer see it in their feed. It cannot be reopened from the app.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Close gig', style: 'destructive', onPress: () => void closeGig() },
+      ]
+    );
+  }, [closeGig]);
+
   if (loading) return <LoadingView />;
 
   if (error || !gig) {
@@ -78,7 +110,7 @@ export default function GigDetailScreen({ route }: Props) {
     );
   }
 
-  // V1 scope: no close-gig or edit UI here — status changes are out of scope.
+  // V1 scope: closing is one-way — reopening a gig stays dashboard-only for now.
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
       <Text style={styles.title}>{gig.title}</Text>
@@ -106,6 +138,23 @@ export default function GigDetailScreen({ route }: Props) {
         <Text style={styles.muted}>No interest yet. Check back soon.</Text>
       ) : (
         interests.map((interest) => <InterestItem key={interest.id} interest={interest} />)
+      )}
+
+      {gig.status === 'open' ? (
+        <View style={styles.closeBlock}>
+          <ErrorText message={closeError} />
+          <Button
+            title="Close this gig"
+            variant="danger"
+            loading={closing}
+            disabled={closing}
+            onPress={confirmClose}
+          />
+        </View>
+      ) : (
+        <Text style={styles.closedNote}>
+          This gig is closed and no longer appears to freelancers.
+        </Text>
       )}
     </ScrollView>
   );
@@ -180,6 +229,15 @@ const styles = StyleSheet.create({
   muted: {
     fontSize: fontSizes.sm,
     color: colors.textMuted,
+  },
+  closeBlock: {
+    marginTop: spacing.xl,
+  },
+  closedNote: {
+    marginTop: spacing.xl,
+    fontSize: fontSizes.sm,
+    color: colors.textMuted,
+    textAlign: 'center',
   },
   centered: {
     flex: 1,

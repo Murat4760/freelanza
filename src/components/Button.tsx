@@ -1,8 +1,8 @@
 import {
   ActivityIndicator,
+  Pressable,
   StyleSheet,
   Text,
-  TouchableOpacity,
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
@@ -31,19 +31,25 @@ export default function Button({
     variant === 'primary' ? colors.primaryText : variant === 'danger' ? '#FFFFFF' : colors.text;
 
   return (
-    <TouchableOpacity
+    <Pressable
       accessibilityRole="button"
-      style={[styles.base, variantStyles[variant], blocked && styles.blocked, style]}
+      accessibilityState={{ disabled: blocked }}
+      style={({ pressed }) => [
+        styles.base,
+        variantStyles[variant],
+        pressed && !blocked && styles.pressed,
+        blocked && styles.blocked,
+        style,
+      ]}
       onPress={onPress}
       disabled={blocked}
-      activeOpacity={0.8}
     >
       {loading ? (
         <ActivityIndicator size="small" color={textColor} />
       ) : (
         <Text style={[styles.title, { color: textColor }]}>{title}</Text>
       )}
-    </TouchableOpacity>
+    </Pressable>
   );
 }
 
@@ -64,6 +70,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  pressed: {
+    opacity: 0.85,
+    transform: [{ scale: 0.98 }],
   },
   blocked: { opacity: 0.5 },
   title: {
