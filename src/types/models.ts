@@ -59,3 +59,77 @@ export interface FeedGig extends Gig {
   /** current freelancer already tapped "I'm Interested" */
   interested: boolean;
 }
+
+// --- V2: messaging + ratings/reviews ----------------------------------------
+
+export interface Conversation {
+  id: string;
+  gig_id: string;
+  business_id: string;
+  freelancer_id: string;
+  created_at: string;
+}
+
+export interface Message {
+  id: string;
+  conversation_id: string;
+  sender_id: string;
+  content: string;
+  created_at: string;
+  read_at: string | null;
+}
+
+export interface JobCompletion {
+  id: string;
+  conversation_id: string;
+  gig_id: string;
+  business_id: string;
+  freelancer_id: string;
+  business_confirmed: boolean;
+  freelancer_confirmed: boolean;
+  completed_at: string | null;
+  created_at: string;
+}
+
+export interface Review {
+  id: string;
+  conversation_id: string;
+  gig_id: string;
+  reviewer_id: string;
+  reviewee_id: string;
+  rating: number;
+  comment: string | null;
+  created_at: string;
+}
+
+/** reviews.select('*, profiles:reviewer_id(full_name)') — profile review list */
+export interface ReviewRow extends Review {
+  profiles: { full_name: string } | null;
+}
+
+/** public.conversation_summaries view row — feeds the conversations list screen. */
+export interface ConversationSummary {
+  conversation_id: string;
+  gig_id: string;
+  business_id: string;
+  freelancer_id: string;
+  created_at: string;
+  gig_title: string;
+  gig_status: GigStatus;
+  last_message: string | null;
+  last_message_at: string | null;
+  unread_count: number;
+}
+
+/** public.profile_ratings view row. */
+export interface ProfileRating {
+  reviewee_id: string;
+  review_count: number;
+  average_rating: number | null;
+}
+
+/** ConversationSummary + the other participant's name, resolved client-side. */
+export interface ConversationListItem extends ConversationSummary {
+  other_party_id: string;
+  other_party_name: string;
+}

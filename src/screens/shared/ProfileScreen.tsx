@@ -1,10 +1,46 @@
-import React, { useCallback, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import React, { useCallback, useEffect, useState } from 'react';
+import { FlatList, StyleSheet, Text, View } from 'react-native';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useAuth } from '../../context/AuthContext';
+import { useFocusEffect } from '@react-navigation/native';
+import { supabase } from '../../lib/supabase';
 import { colors, fontSizes, radii, spacing } from '../../theme';
+import type { ProfileRating, ReviewRow } from '../../types/models';
 import Badge from '../../components/Badge';
 import Button from '../../components/Button';
 import ErrorText from '../../components/ErrorText';
+
+function formatDate(iso: string): string {
+  return new Date(iso).toLocaleDateString();
+}
+
+function Stars({ rating, size = 14 }: { rating: number; size?: number }) {
+  return (
+    <View style={styles.starsRow}>
+      {[1, 2, 3, 4, 5].map((n) => (
+        <Ionicons
+          key={n}
+          name={n <= Math.round(rating) ? 'star' : 'star-outline'}
+          size={size}
+          color={colors.primary}
+        />
+      ))}
+    </View>
+  );
+}
+
+function ReviewItem({ review }: { review: ReviewRow }) {
+  return (
+    <View style={styles.reviewCard}>
+      <View style={styles.reviewHeader}>
+        <Text style={styles.reviewerName}>{review.profiles?.full_name ?? 'Someone'}</Text>
+        <Text style={styles.muted}>{formatDate(review.created_at)}</Text>
+      </View>
+      <Stars rating={review.rating} />
+      {review.comment ? <Text style={styles.reviewComment}>{review.comment}</Text> : null}
+    </View>
+  );
+}
 
 /** "Aysel Mammadova" -> "AM", "Aysel" -> "A". */
 function initials(fullName: string): string {
@@ -24,6 +60,32 @@ export default function ProfileScreen() {
   const { profile, signOut } = useAuth();
   const [signingOut, setSigningOut] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [rating, setRating] = useState<ProfileRating | null>(null);
+  const [reviews, setReviews] = useState<ReviewRow[]>([]);
+
+  const loadReviews = useCallback(async (): Promise<void> => {
+    if (!profile) return;
+    const [ratingRes, reviewsRes] = await Promise.all([
+      supabase.from('profile_ratings').select('*').eq('reviewee_id', profile.id).maybeSingle(),
+      supabase
+        .from('reviews')
+        .select('*, profiles:reviewer_id(full_name)')
+        .eq('reviewee_id', profile.id)
+        .order('created_at', { ascending: false }),
+    ]);
+    if (!ratingRes.error) setRating((ratingRes.data as unknown as ProfileRating) ?? null);
+    if (!reviewsRes.error) setReviews((reviewsRes.data ?? []) as unknown as ReviewRow[]);
+  }, [profile]);
+
+  useEffect(() => {
+    void loadReviews();
+  }, [loadReviews]);
+
+  useFocusEffect(
+    useCallback(() => {
+      void loadReviews();
+    }, [loadReviews])
+  );
 
   const handleSignOut = useCallback(async (): Promise<void> => {
     setSigningOut(true);
@@ -41,27 +103,52 @@ export default function ProfileScreen() {
   if (!profile) return null;
 
   return (
-    <View style={styles.screen}>
-      <View style={styles.card}>
-        <View style={styles.avatar}>
-          <Text style={styles.avatarText}>{initials(profile.full_name)}</Text>
-        </View>
-        <Text style={styles.name}>{profile.full_name}</Text>
-        <Badge label={profile.role === 'business' ? 'Business Owner' : 'Freelancer'} tone="neutral" />
-      </View>
+    <FlatList
+      style={styles.screen}
+      contentContainerStyle={styles.content}
+      data={reviews}
+      keyExtractor={(item) => item.id}
+      renderItem={({ item }) => <ReviewItem review={item} />}
+      ListHeaderComponent={
+        <>
+          <View style={styles.card}>
+            <View style={styles.avatar}>
+              <Text style={styles.avatarText}>{initials(profile.full_name)}</Text>
+            </View>
+            <Text style={styles.name}>{profile.full_name}</Text>
+            <Badge
+              label={profile.role === 'business' ? 'Business Owner' : 'Freelancer'}
+              tone="neutral"
+            />
+            {rating && rating.review_count > 0 ? (
+              <View style={styles.ratingRow}>
+                <Stars rating={rating.average_rating ?? 0} size={18} />
+                <Text style={styles.ratingText}>
+                  {(rating.average_rating ?? 0).toFixed(1)} ({rating.review_count} review
+                  {rating.review_count === 1 ? '' : 's'})
+                </Text>
+              </View>
+            ) : (
+              <Text style={styles.noRatingText}>No reviews yet</Text>
+            )}
+          </View>
 
-      <ErrorText message={error} />
+          <ErrorText message={error} />
 
-      <Button
-        title="Log Out"
-        variant="danger"
-        loading={signingOut}
-        onPress={() => {
-          void handleSignOut();
-        }}
-        style={styles.logout}
-      />
-    </View>
+          <Button
+            title="Log Out"
+            variant="danger"
+            loading={signingOut}
+            onPress={() => {
+              void handleSignOut();
+            }}
+            style={styles.logout}
+          />
+
+          {reviews.length > 0 ? <Text style={styles.sectionHeader}>Reviews received</Text> : null}
+        </>
+      }
+    />
   );
 }
 
@@ -69,7 +156,10 @@ const styles = StyleSheet.create({
   screen: {
     flex: 1,
     backgroundColor: colors.bg,
+  },
+  content: {
     padding: spacing.md,
+    paddingBottom: spacing.xl,
   },
   card: {
     backgroundColor: colors.card,
@@ -103,4 +193,42 @@ const styles = StyleSheet.create({
   logout: {
     marginTop: spacing.lg,
   },
+  ratingRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+    marginTop: spacing.sm,
+  },
+  ratingText: { fontSize: fontSizes.sm, color: colors.textMuted },
+  noRatingText: { fontSize: fontSizes.sm, color: colors.textMuted, marginTop: spacing.sm },
+  starsRow: { flexDirection: 'row', gap: 2 },
+  sectionHeader: {
+    marginTop: spacing.lg,
+    marginBottom: spacing.sm,
+    fontSize: fontSizes.lg,
+    fontWeight: '700',
+    color: colors.text,
+  },
+  reviewCard: {
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radii.md,
+    padding: spacing.md,
+    marginBottom: spacing.sm,
+  },
+  reviewHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: spacing.xs,
+  },
+  reviewerName: { fontSize: fontSizes.md, fontWeight: '700', color: colors.text },
+  reviewComment: {
+    marginTop: spacing.xs,
+    fontSize: fontSizes.sm,
+    color: colors.text,
+    lineHeight: fontSizes.sm * 1.4,
+  },
+  muted: { fontSize: fontSizes.sm, color: colors.textMuted },
 });

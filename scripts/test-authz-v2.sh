@@ -1,0 +1,299 @@
+#!/usr/bin/env bash
+# Live authorization regression test for V2 (messaging + ratings/reviews) —
+# hits the real Supabase REST/RPC API with three real accounts and asserts
+# that an uninvolved third party genuinely cannot read/write a conversation
+# they're not part of. Same standard as scripts/test-authz.sh for V1: real
+# API responses, not policy-text inspection.
+#
+# Usage: ./scripts/test-authz-v2.sh
+# Uses the seeded demo accounts (scripts/seed-demo-data.sql), all sharing
+# password DemoPass123!, and EXPO_PUBLIC_SUPABASE_URL / ...ANON_KEY from .env.
+set -u
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ENV_FILE="$SCRIPT_DIR/../.env"
+[ -f "$ENV_FILE" ] && source "$ENV_FILE"
+
+SUPABASE_URL="${EXPO_PUBLIC_SUPABASE_URL:-}"
+ANON_KEY="${EXPO_PUBLIC_SUPABASE_ANON_KEY:-}"
+
+if [ -z "$SUPABASE_URL" ] || [ -z "$ANON_KEY" ]; then
+  echo "Error: EXPO_PUBLIC_SUPABASE_URL / EXPO_PUBLIC_SUPABASE_ANON_KEY not set (check .env)." >&2
+  exit 1
+fi
+
+# Business "Murad Guluzade (demo)" and freelancer "Kerem Doğan (demo)" already
+# have a real `interests` row (Kerem -> Murad's SaaS-site gig) from the seed
+# data, so their conversation is a real match, not a fixture. "Sevinc
+# Məmmədova (demo)" is the uninvolved third party attacking the conversation.
+BIZ_EMAIL="murad.demo@freelanza.demo"
+FREE_EMAIL="kerem.demo@freelanza.demo"
+ATTACKER_EMAIL="sevinc.demo@freelanza.demo"
+DEMO_PASSWORD="DemoPass123!"
+GIG_ID="07d313e5-00d2-480f-ae19-31c61199a8e5"
+
+PASS=0
+FAIL=0
+
+json_get() {
+  node -e '
+    const data = process.argv[1];
+    const path = process.argv[2];
+    let val;
+    try { val = JSON.parse(data); } catch { process.stdout.write(""); process.exit(0); }
+    for (const key of path.split(".")) {
+      if (val == null) break;
+      val = val[key];
+    }
+    process.stdout.write(val === undefined || val === null ? "" : String(val));
+  ' "$1" "$2"
+}
+
+json_array_len() {
+  node -e '
+    let val;
+    try { val = JSON.parse(process.argv[1]); } catch { process.stdout.write("-1"); process.exit(0); }
+    process.stdout.write(Array.isArray(val) ? String(val.length) : "-1");
+  ' "$1"
+}
+
+jwt_sub() {
+  node -e '
+    const token = process.argv[1];
+    const payload = token.split(".")[1];
+    const json = Buffer.from(payload, "base64").toString("utf8");
+    process.stdout.write(JSON.parse(json).sub);
+  ' "$1"
+}
+
+login() {
+  local email="$1" password="$2"
+  curl -s --max-time 15 "$SUPABASE_URL/auth/v1/token?grant_type=password" \
+    -H "apikey: $ANON_KEY" -H "Content-Type: application/json" \
+    -d "$(node -e 'process.stdout.write(JSON.stringify({email:process.argv[1],password:process.argv[2]}))' "$email" "$password")"
+}
+
+check() {
+  local label="$1" ok="$2" detail="$3"
+  if [ "$ok" = "pass" ]; then
+    echo "  PASS  $label"
+    PASS=$((PASS+1))
+  else
+    echo "  FAIL  $label -- $detail"
+    FAIL=$((FAIL+1))
+  fi
+}
+
+echo "== Logging in test accounts =="
+BIZ_LOGIN=$(login "$BIZ_EMAIL" "$DEMO_PASSWORD")
+BIZ_TOKEN=$(json_get "$BIZ_LOGIN" "access_token")
+FREE_LOGIN=$(login "$FREE_EMAIL" "$DEMO_PASSWORD")
+FREE_TOKEN=$(json_get "$FREE_LOGIN" "access_token")
+ATTACKER_LOGIN=$(login "$ATTACKER_EMAIL" "$DEMO_PASSWORD")
+ATTACKER_TOKEN=$(json_get "$ATTACKER_LOGIN" "access_token")
+
+if [ -z "$BIZ_TOKEN" ] || [ -z "$FREE_TOKEN" ] || [ -z "$ATTACKER_TOKEN" ]; then
+  echo "Error: could not log in one or more test accounts." >&2
+  echo "  business: $BIZ_LOGIN" >&2
+  echo "  freelancer: $FREE_LOGIN" >&2
+  echo "  attacker: $ATTACKER_LOGIN" >&2
+  exit 1
+fi
+
+BIZ_ID=$(jwt_sub "$BIZ_TOKEN")
+FREE_ID=$(jwt_sub "$FREE_TOKEN")
+ATTACKER_ID=$(jwt_sub "$ATTACKER_TOKEN")
+echo "  business (Murad):    $BIZ_ID"
+echo "  freelancer (Kerem):   $FREE_ID"
+echo "  attacker (Sevinc):    $ATTACKER_ID"
+
+biz_call()      { curl -s --max-time 15 -H "apikey: $ANON_KEY" -H "Authorization: Bearer $BIZ_TOKEN" -H "Content-Type: application/json" "$@"; }
+free_call()     { curl -s --max-time 15 -H "apikey: $ANON_KEY" -H "Authorization: Bearer $FREE_TOKEN" -H "Content-Type: application/json" "$@"; }
+attacker_call() { curl -s --max-time 15 -H "apikey: $ANON_KEY" -H "Authorization: Bearer $ATTACKER_TOKEN" -H "Content-Type: application/json" "$@"; }
+anon_call()     { curl -s --max-time 15 -H "apikey: $ANON_KEY" -H "Authorization: Bearer $ANON_KEY" -H "Content-Type: application/json" "$@"; }
+
+echo
+echo "== Setup: freelancer creates the conversation for their real match =="
+CONV_BODY=$(node -e 'process.stdout.write(JSON.stringify({gig_id:process.argv[1],business_id:process.argv[2],freelancer_id:process.argv[3]}))' "$GIG_ID" "$BIZ_ID" "$FREE_ID")
+CONV_RES=$(free_call -X POST "$SUPABASE_URL/rest/v1/conversations" -H "Prefer: return=representation,resolution=ignore-duplicates" -d "$CONV_BODY")
+CONV_ID=$(json_get "$CONV_RES" "0.id")
+if [ -z "$CONV_ID" ]; then
+  # Already exists from a prior run — fetch it.
+  EXISTING=$(free_call "$SUPABASE_URL/rest/v1/conversations?gig_id=eq.$GIG_ID&freelancer_id=eq.$FREE_ID&select=id")
+  CONV_ID=$(json_get "$EXISTING" "0.id")
+fi
+if [ -z "$CONV_ID" ]; then
+  echo "Error: setup failed, could not create/find the test conversation." >&2
+  echo "  response: $CONV_RES" >&2
+  exit 1
+fi
+echo "  conversation id: $CONV_ID"
+
+echo
+echo "== Attack tests: conversations =="
+
+# 1. Attacker tries to create a conversation for a gig they never expressed interest in.
+FAKE_CONV_BODY=$(node -e 'process.stdout.write(JSON.stringify({gig_id:process.argv[1],business_id:process.argv[2],freelancer_id:process.argv[3]}))' "$GIG_ID" "$BIZ_ID" "$ATTACKER_ID")
+RES=$(attacker_call -X POST "$SUPABASE_URL/rest/v1/conversations" -H "Prefer: return=representation" -d "$FAKE_CONV_BODY")
+LEN=$(json_array_len "$RES"); CODE=$(json_get "$RES" "code")
+[ "$LEN" = "0" ] || [ -n "$CODE" ] && OK=pass || OK=fail
+check "uninvolved user cannot create a conversation without a matching interest" "$OK" "response: $RES"
+
+# 2. Attacker tries to read the Murad/Kerem conversation directly by id.
+RES=$(attacker_call "$SUPABASE_URL/rest/v1/conversations?id=eq.$CONV_ID&select=id")
+LEN=$(json_array_len "$RES")
+[ "$LEN" = "0" ] && OK=pass || OK=fail
+check "uninvolved user cannot read another pair's conversation" "$OK" "response: $RES"
+
+echo
+echo "== Attack tests: messages =="
+
+# 3. Kerem sends a real message (should succeed — sanity check the happy path).
+MSG_BODY=$(node -e 'process.stdout.write(JSON.stringify({conversation_id:process.argv[1],sender_id:process.argv[2],content:"Merhaba, gig hakkında konuşalım."}))' "$CONV_ID" "$FREE_ID")
+RES=$(free_call -X POST "$SUPABASE_URL/rest/v1/messages" -H "Prefer: return=representation" -d "$MSG_BODY")
+MSG_ID=$(json_get "$RES" "0.id")
+[ -n "$MSG_ID" ] && OK=pass || OK=fail
+check "participant can send a real message (happy path)" "$OK" "response: $RES"
+
+# 4. Business (the other real participant) can read it.
+RES=$(biz_call "$SUPABASE_URL/rest/v1/messages?conversation_id=eq.$CONV_ID&select=id")
+LEN=$(json_array_len "$RES")
+[ "$LEN" -ge 1 ] 2>/dev/null && OK=pass || OK=fail
+check "the other real participant can read the message (happy path)" "$OK" "response: $RES"
+
+# 5. Attacker tries to read messages in a conversation they're not part of.
+RES=$(attacker_call "$SUPABASE_URL/rest/v1/messages?conversation_id=eq.$CONV_ID&select=id,content")
+LEN=$(json_array_len "$RES")
+[ "$LEN" = "0" ] && OK=pass || OK=fail
+check "uninvolved user cannot read another pair's messages" "$OK" "response: $RES"
+
+# 6. Attacker tries to send a message into someone else's conversation.
+ATTACK_MSG=$(node -e 'process.stdout.write(JSON.stringify({conversation_id:process.argv[1],sender_id:process.argv[2],content:"injected"}))' "$CONV_ID" "$ATTACKER_ID")
+RES=$(attacker_call -X POST "$SUPABASE_URL/rest/v1/messages" -H "Prefer: return=representation" -d "$ATTACK_MSG")
+LEN=$(json_array_len "$RES"); CODE=$(json_get "$RES" "code")
+[ "$LEN" = "0" ] || [ -n "$CODE" ] && OK=pass || OK=fail
+check "uninvolved user cannot insert a message into another pair's conversation" "$OK" "response: $RES"
+
+# 7. Kerem tries to send a message with a forged sender_id (impersonating Murad).
+FORGED_MSG=$(node -e 'process.stdout.write(JSON.stringify({conversation_id:process.argv[1],sender_id:process.argv[2],content:"forged"}))' "$CONV_ID" "$BIZ_ID")
+RES=$(free_call -X POST "$SUPABASE_URL/rest/v1/messages" -H "Prefer: return=representation" -d "$FORGED_MSG")
+LEN=$(json_array_len "$RES"); CODE=$(json_get "$RES" "code")
+[ "$LEN" = "0" ] || [ -n "$CODE" ] && OK=pass || OK=fail
+check "participant cannot forge sender_id as the other participant" "$OK" "response: $RES"
+
+# 8. Anonymous (no session) tries to read messages.
+RES=$(anon_call "$SUPABASE_URL/rest/v1/messages?conversation_id=eq.$CONV_ID&select=id")
+LEN=$(json_array_len "$RES")
+[ "$LEN" = "0" ] && OK=pass || OK=fail
+check "anonymous (unauthenticated) requests cannot read messages" "$OK" "response: $RES"
+
+# 9. Someone (even a real participant) tries a raw UPDATE on a message (no UPDATE grant at all).
+RES=$(free_call -X PATCH "$SUPABASE_URL/rest/v1/messages?id=eq.$MSG_ID" -H "Prefer: return=representation" -d '{"content":"edited"}')
+LEN=$(json_array_len "$RES"); CODE=$(json_get "$RES" "code")
+[ "$LEN" = "0" ] || [ -n "$CODE" ] && OK=pass || OK=fail
+check "no client, not even the sender, can UPDATE a message directly" "$OK" "response: $RES"
+
+echo
+echo "== Attack tests: mark_conversation_read / job completion RPCs =="
+
+# 10. Attacker calls mark_conversation_read on someone else's conversation.
+RES=$(attacker_call -X POST "$SUPABASE_URL/rest/v1/rpc/mark_conversation_read" -d "$(node -e 'process.stdout.write(JSON.stringify({p_conversation_id:process.argv[1]}))' "$CONV_ID")")
+MSG=$(json_get "$RES" "message")
+[ -n "$MSG" ] && OK=pass || OK=fail
+check "uninvolved user cannot mark another pair's messages read" "$OK" "response: $RES"
+
+# 11. Attacker calls confirm_job_complete on someone else's conversation.
+RES=$(attacker_call -X POST "$SUPABASE_URL/rest/v1/rpc/confirm_job_complete" -d "$(node -e 'process.stdout.write(JSON.stringify({p_conversation_id:process.argv[1]}))' "$CONV_ID")")
+MSG=$(json_get "$RES" "message")
+[ -n "$MSG" ] && OK=pass || OK=fail
+check "uninvolved user cannot confirm job-complete on another pair's conversation" "$OK" "response: $RES"
+
+# 12. Anonymous tries to call confirm_job_complete at all (no EXECUTE grant to anon).
+RES=$(anon_call -X POST "$SUPABASE_URL/rest/v1/rpc/confirm_job_complete" -d "$(node -e 'process.stdout.write(JSON.stringify({p_conversation_id:process.argv[1]}))' "$CONV_ID")")
+CODE=$(json_get "$RES" "code")
+[ -n "$CODE" ] && OK=pass || OK=fail
+check "anonymous cannot call confirm_job_complete at all (no EXECUTE grant)" "$OK" "response: $RES"
+
+# 13. Attacker tries to read the job_completions row for someone else's conversation.
+RES=$(attacker_call "$SUPABASE_URL/rest/v1/job_completions?conversation_id=eq.$CONV_ID&select=id")
+LEN=$(json_array_len "$RES")
+[ "$LEN" = "0" ] && OK=pass || OK=fail
+check "uninvolved user cannot read another pair's job_completions row" "$OK" "response: $RES"
+
+# 14. Anyone (even a real participant) tries a raw INSERT into job_completions (must go through the RPC only).
+RAW_JC=$(node -e 'process.stdout.write(JSON.stringify({conversation_id:process.argv[1],gig_id:process.argv[2],business_id:process.argv[3],freelancer_id:process.argv[4],business_confirmed:true,freelancer_confirmed:true}))' "$CONV_ID" "$GIG_ID" "$BIZ_ID" "$FREE_ID")
+RES=$(biz_call -X POST "$SUPABASE_URL/rest/v1/job_completions" -H "Prefer: return=representation" -d "$RAW_JC")
+CODE=$(json_get "$RES" "code")
+[ -n "$CODE" ] && OK=pass || OK=fail
+check "no client can raw-INSERT job_completions (must go through the RPC)" "$OK" "response: $RES"
+
+echo
+echo "== Happy path + attack tests: reviews =="
+
+# 15. Kerem tries to review Murad BEFORE both sides have confirmed completion.
+EARLY_REVIEW=$(node -e 'process.stdout.write(JSON.stringify({conversation_id:process.argv[1],gig_id:process.argv[2],reviewer_id:process.argv[3],reviewee_id:process.argv[4],rating:5}))' "$CONV_ID" "$GIG_ID" "$FREE_ID" "$BIZ_ID")
+RES=$(free_call -X POST "$SUPABASE_URL/rest/v1/reviews" -H "Prefer: return=representation" -d "$EARLY_REVIEW")
+LEN=$(json_array_len "$RES"); CODE=$(json_get "$RES" "code")
+[ "$LEN" = "0" ] || [ -n "$CODE" ] && OK=pass || OK=fail
+check "review is blocked before both sides confirm completion" "$OK" "response: $RES"
+
+# 16. Business confirms their side (real RPC call).
+RES=$(biz_call -X POST "$SUPABASE_URL/rest/v1/rpc/confirm_job_complete" -d "$(node -e 'process.stdout.write(JSON.stringify({p_conversation_id:process.argv[1]}))' "$CONV_ID")")
+BIZ_CONFIRMED=$(json_get "$RES" "business_confirmed")
+[ "$BIZ_CONFIRMED" = "true" ] && OK=pass || OK=fail
+check "business can confirm their own side via the RPC (happy path)" "$OK" "response: $RES"
+
+# 17. Kerem reviews Murad while only ONE side has confirmed — still blocked.
+RES=$(free_call -X POST "$SUPABASE_URL/rest/v1/reviews" -H "Prefer: return=representation" -d "$EARLY_REVIEW")
+LEN=$(json_array_len "$RES"); CODE=$(json_get "$RES" "code")
+[ "$LEN" = "0" ] || [ -n "$CODE" ] && OK=pass || OK=fail
+check "review is still blocked with only one side confirmed" "$OK" "response: $RES"
+
+# 18. Freelancer confirms their side too (real RPC call) — both sides now true.
+RES=$(free_call -X POST "$SUPABASE_URL/rest/v1/rpc/confirm_job_complete" -d "$(node -e 'process.stdout.write(JSON.stringify({p_conversation_id:process.argv[1]}))' "$CONV_ID")")
+FREE_CONFIRMED=$(json_get "$RES" "freelancer_confirmed")
+COMPLETED_AT=$(json_get "$RES" "completed_at")
+[ "$FREE_CONFIRMED" = "true" ] && [ -n "$COMPLETED_AT" ] && OK=pass || OK=fail
+check "freelancer confirms their side, completed_at gets set once both are true" "$OK" "response: $RES"
+
+# 19. Kerem now reviews Murad — should succeed (happy path, both confirmed).
+RES=$(free_call -X POST "$SUPABASE_URL/rest/v1/reviews" -H "Prefer: return=representation" -d "$EARLY_REVIEW")
+REVIEW_ID=$(json_get "$RES" "0.id")
+[ -n "$REVIEW_ID" ] && OK=pass || OK=fail
+check "review succeeds once both sides have confirmed completion (happy path)" "$OK" "response: $RES"
+
+# 20. Kerem tries to leave a SECOND review on the same job (unique constraint).
+RES=$(free_call -X POST "$SUPABASE_URL/rest/v1/reviews" -H "Prefer: return=representation" -d "$EARLY_REVIEW")
+LEN=$(json_array_len "$RES"); CODE=$(json_get "$RES" "code")
+[ "$LEN" = "0" ] || [ -n "$CODE" ] && OK=pass || OK=fail
+check "cannot leave a second review for the same completed job" "$OK" "response: $RES"
+
+# 21. Kerem tries to review HIMSELF (reviewee = self).
+SELF_REVIEW=$(node -e 'process.stdout.write(JSON.stringify({conversation_id:process.argv[1],gig_id:process.argv[2],reviewer_id:process.argv[3],reviewee_id:process.argv[3],rating:5}))' "$CONV_ID" "$GIG_ID" "$FREE_ID")
+RES=$(free_call -X POST "$SUPABASE_URL/rest/v1/reviews" -H "Prefer: return=representation" -d "$SELF_REVIEW")
+LEN=$(json_array_len "$RES"); CODE=$(json_get "$RES" "code")
+[ "$LEN" = "0" ] || [ -n "$CODE" ] && OK=pass || OK=fail
+check "cannot review yourself" "$OK" "response: $RES"
+
+# 22. Attacker (uninvolved) tries to insert a review claiming to be a participant.
+ATTACKER_REVIEW=$(node -e 'process.stdout.write(JSON.stringify({conversation_id:process.argv[1],gig_id:process.argv[2],reviewer_id:process.argv[3],reviewee_id:process.argv[4],rating:1,comment:"fake"}))' "$CONV_ID" "$GIG_ID" "$ATTACKER_ID" "$BIZ_ID")
+RES=$(attacker_call -X POST "$SUPABASE_URL/rest/v1/reviews" -H "Prefer: return=representation" -d "$ATTACKER_REVIEW")
+LEN=$(json_array_len "$RES"); CODE=$(json_get "$RES" "code")
+[ "$LEN" = "0" ] || [ -n "$CODE" ] && OK=pass || OK=fail
+check "uninvolved user cannot post a review on a job they weren't part of" "$OK" "response: $RES"
+
+# 23. Reviews are readable by anyone signed in, including the uninvolved attacker (public trust signal).
+RES=$(attacker_call "$SUPABASE_URL/rest/v1/reviews?id=eq.$REVIEW_ID&select=id,rating")
+LEN=$(json_array_len "$RES")
+[ "$LEN" = "1" ] && OK=pass || OK=fail
+check "reviews are publicly readable to any signed-in user (happy path)" "$OK" "response: $RES"
+
+# 24. Nobody can UPDATE or DELETE a review (immutable, no grant).
+RES=$(free_call -X PATCH "$SUPABASE_URL/rest/v1/reviews?id=eq.$REVIEW_ID" -H "Prefer: return=representation" -d '{"rating":1}')
+LEN=$(json_array_len "$RES"); CODE=$(json_get "$RES" "code")
+[ "$LEN" = "0" ] || [ -n "$CODE" ] && OK=pass || OK=fail
+check "reviews are immutable — even the author cannot edit their own review" "$OK" "response: $RES"
+
+echo
+echo "== Summary: $PASS passed, $FAIL failed =="
+[ "$FAIL" -eq 0 ]

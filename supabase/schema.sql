@@ -128,3 +128,312 @@ create policy "interests_ins_own_freelancer" on public.interests
 -- grants include it. PostgREST never issues TRUNCATE, but revoking is free.
 revoke truncate on public.profiles, public.gigs, public.interests
   from anon, authenticated;
+
+-- ===========================================================================
+-- V2 — in-app messaging + ratings/reviews
+-- ===========================================================================
+
+-- ---------------------------------------------------------------------------
+-- Tables
+-- ---------------------------------------------------------------------------
+
+-- One conversation per freelancer/gig match. Created client-side by the
+-- freelancer right after (or lazily reconciled against) an `interests` row —
+-- no trigger, same insert-then-check pattern V1 uses everywhere else.
+create table public.conversations (
+  id uuid primary key default gen_random_uuid(),
+  gig_id uuid references public.gigs(id) not null,
+  business_id uuid references public.profiles(id) not null,
+  freelancer_id uuid references public.profiles(id) not null,
+  created_at timestamptz default now(),
+  unique (gig_id, freelancer_id)
+);
+
+create table public.messages (
+  id uuid primary key default gen_random_uuid(),
+  conversation_id uuid references public.conversations(id) not null,
+  sender_id uuid references public.profiles(id) not null,
+  content text not null check (char_length(content) between 1 and 4000),
+  created_at timestamptz default now(),
+  read_at timestamptz
+);
+
+-- One row per (gig, freelancer) job. business_id/freelancer_id/gig_id are
+-- denormalized from conversations so RLS/read queries never need a join.
+-- All writes go through confirm_job_complete() below — no client INSERT/
+-- UPDATE grant exists on this table, so the two-sided confirm can't be
+-- bypassed or unconfirmed via a direct PostgREST call.
+create table public.job_completions (
+  id uuid primary key default gen_random_uuid(),
+  conversation_id uuid references public.conversations(id) not null unique,
+  gig_id uuid references public.gigs(id) not null,
+  business_id uuid references public.profiles(id) not null,
+  freelancer_id uuid references public.profiles(id) not null,
+  business_confirmed boolean not null default false,
+  freelancer_confirmed boolean not null default false,
+  completed_at timestamptz,
+  created_at timestamptz default now()
+);
+
+create table public.reviews (
+  id uuid primary key default gen_random_uuid(),
+  conversation_id uuid references public.conversations(id) not null,
+  gig_id uuid references public.gigs(id) not null,
+  reviewer_id uuid references public.profiles(id) not null,
+  reviewee_id uuid references public.profiles(id) not null,
+  rating smallint not null check (rating between 1 and 5),
+  comment text,
+  created_at timestamptz default now(),
+  unique (conversation_id, reviewer_id)
+);
+
+create index conversations_business_idx on public.conversations (business_id);
+create index conversations_freelancer_idx on public.conversations (freelancer_id);
+create index messages_conversation_created_idx on public.messages (conversation_id, created_at);
+create index messages_unread_idx on public.messages (conversation_id, sender_id) where read_at is null;
+create index job_completions_gig_idx on public.job_completions (gig_id);
+create index reviews_reviewee_idx on public.reviews (reviewee_id);
+create index reviews_gig_idx on public.reviews (gig_id);
+
+-- ---------------------------------------------------------------------------
+-- Row Level Security
+-- ---------------------------------------------------------------------------
+
+-- conversations: participants only. Inserted by the freelancer once a
+-- matching `interests` row exists for that gig.
+alter table public.conversations enable row level security;
+
+create policy "conversations_sel_participant" on public.conversations
+  for select to authenticated
+  using (
+    business_id = (select auth.uid())
+    or freelancer_id = (select auth.uid())
+  );
+
+create policy "conversations_ins_freelancer_matched" on public.conversations
+  for insert to authenticated
+  with check (
+    freelancer_id = (select auth.uid())
+    and exists (
+      select 1 from public.interests i
+      where i.gig_id = conversations.gig_id
+        and i.freelancer_id = conversations.freelancer_id
+    )
+    and exists (
+      select 1 from public.gigs g
+      where g.id = conversations.gig_id
+        and g.business_id = conversations.business_id
+    )
+  );
+
+revoke update, delete on public.conversations from authenticated;
+
+-- messages: only the two participants of the parent conversation may read or
+-- send. No UPDATE policy — read receipts go through mark_conversation_read()
+-- below so a client can never edit content or fake another user's read state.
+alter table public.messages enable row level security;
+
+create policy "messages_sel_participant" on public.messages
+  for select to authenticated
+  using (
+    exists (
+      select 1 from public.conversations c
+      where c.id = messages.conversation_id
+        and (c.business_id = (select auth.uid()) or c.freelancer_id = (select auth.uid()))
+    )
+  );
+
+create policy "messages_ins_participant" on public.messages
+  for insert to authenticated
+  with check (
+    sender_id = (select auth.uid())
+    and exists (
+      select 1 from public.conversations c
+      where c.id = messages.conversation_id
+        and (c.business_id = (select auth.uid()) or c.freelancer_id = (select auth.uid()))
+    )
+  );
+
+revoke update, delete on public.messages from authenticated;
+
+-- job_completions: readable by participants; all writes go through
+-- confirm_job_complete() (SECURITY DEFINER, below) — no INSERT/UPDATE grant.
+alter table public.job_completions enable row level security;
+
+create policy "job_completions_sel_participant" on public.job_completions
+  for select to authenticated
+  using (
+    business_id = (select auth.uid())
+    or freelancer_id = (select auth.uid())
+  );
+
+revoke insert, update, delete on public.job_completions from authenticated;
+
+-- reviews: readable by anyone signed in (ratings are a public trust signal on
+-- profile screens, same visibility as `profiles`). Insertable only by a
+-- participant of the conversation, about the *other* participant, and only
+-- once job_completions shows both sides confirmed — enforced here in the
+-- policy itself, not left to the client.
+alter table public.reviews enable row level security;
+
+create policy "reviews_sel_all" on public.reviews
+  for select to authenticated
+  using (true);
+
+create policy "reviews_ins_after_mutual_completion" on public.reviews
+  for insert to authenticated
+  with check (
+    reviewer_id = (select auth.uid())
+    and reviewee_id <> (select auth.uid())
+    and exists (
+      select 1 from public.conversations c
+      where c.id = reviews.conversation_id
+        and c.gig_id = reviews.gig_id
+        and (
+          (c.business_id = (select auth.uid()) and reviews.reviewee_id = c.freelancer_id)
+          or (c.freelancer_id = (select auth.uid()) and reviews.reviewee_id = c.business_id)
+        )
+    )
+    and exists (
+      select 1 from public.job_completions jc
+      where jc.conversation_id = reviews.conversation_id
+        and jc.business_confirmed
+        and jc.freelancer_confirmed
+    )
+  );
+
+revoke update, delete on public.reviews from authenticated;
+
+-- Defense-in-depth, same as V1.
+revoke truncate on public.conversations, public.messages, public.job_completions, public.reviews
+  from anon, authenticated;
+
+-- ---------------------------------------------------------------------------
+-- RPC functions (SECURITY DEFINER, controlled writes only)
+-- ---------------------------------------------------------------------------
+
+-- Marks the caller's own side of a job as confirmed. Idempotent, monotonic
+-- (never un-confirms), and sets completed_at exactly once when both sides
+-- have confirmed. This is the ONLY way job_completions rows get written.
+create or replace function public.confirm_job_complete(p_conversation_id uuid)
+returns public.job_completions
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_conv public.conversations;
+  v_result public.job_completions;
+  v_uid uuid := auth.uid();
+begin
+  select * into v_conv from public.conversations c where c.id = p_conversation_id;
+  if v_conv.id is null then
+    raise exception 'Conversation not found';
+  end if;
+  if v_uid <> v_conv.business_id and v_uid <> v_conv.freelancer_id then
+    raise exception 'Not a participant of this conversation';
+  end if;
+
+  insert into public.job_completions (conversation_id, gig_id, business_id, freelancer_id)
+  values (v_conv.id, v_conv.gig_id, v_conv.business_id, v_conv.freelancer_id)
+  on conflict (conversation_id) do nothing;
+
+  update public.job_completions
+  set
+    business_confirmed = business_confirmed or (v_uid = v_conv.business_id),
+    freelancer_confirmed = freelancer_confirmed or (v_uid = v_conv.freelancer_id)
+  where conversation_id = v_conv.id
+  returning * into v_result;
+
+  if v_result.business_confirmed and v_result.freelancer_confirmed and v_result.completed_at is null then
+    update public.job_completions
+    set completed_at = now()
+    where conversation_id = v_conv.id
+    returning * into v_result;
+  end if;
+
+  return v_result;
+end;
+$$;
+
+revoke all on function public.confirm_job_complete(uuid) from public, anon;
+grant execute on function public.confirm_job_complete(uuid) to authenticated;
+
+-- Marks every unread message sent *to* the caller in a conversation as read.
+-- The only way read_at is ever written — a client can never mark its own
+-- outgoing messages read or touch another conversation's rows.
+create or replace function public.mark_conversation_read(p_conversation_id uuid)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_uid uuid := auth.uid();
+begin
+  if not exists (
+    select 1 from public.conversations c
+    where c.id = p_conversation_id
+      and (c.business_id = v_uid or c.freelancer_id = v_uid)
+  ) then
+    raise exception 'Not a participant of this conversation';
+  end if;
+
+  update public.messages
+  set read_at = now()
+  where conversation_id = p_conversation_id
+    and sender_id <> v_uid
+    and read_at is null;
+end;
+$$;
+
+revoke all on function public.mark_conversation_read(uuid) from public, anon;
+grant execute on function public.mark_conversation_read(uuid) to authenticated;
+
+-- ---------------------------------------------------------------------------
+-- Views (security_invoker — run under the caller's own RLS, not the owner's)
+-- ---------------------------------------------------------------------------
+
+create view public.conversation_summaries
+with (security_invoker = true) as
+select
+  c.id as conversation_id,
+  c.gig_id,
+  c.business_id,
+  c.freelancer_id,
+  c.created_at,
+  g.title as gig_title,
+  g.status as gig_status,
+  lm.content as last_message,
+  lm.created_at as last_message_at,
+  (
+    select count(*) from public.messages m
+    where m.conversation_id = c.id
+      and m.sender_id <> (select auth.uid())
+      and m.read_at is null
+  ) as unread_count
+from public.conversations c
+join public.gigs g on g.id = c.gig_id
+left join lateral (
+  select content, created_at from public.messages m
+  where m.conversation_id = c.id
+  order by m.created_at desc
+  limit 1
+) lm on true;
+
+create view public.profile_ratings
+with (security_invoker = true) as
+select
+  reviewee_id,
+  count(*) as review_count,
+  round(avg(rating)::numeric, 2) as average_rating
+from public.reviews
+group by reviewee_id;
+
+grant select on public.conversation_summaries, public.profile_ratings to authenticated;
+
+-- ---------------------------------------------------------------------------
+-- Realtime
+-- ---------------------------------------------------------------------------
+
+alter publication supabase_realtime add table public.messages;

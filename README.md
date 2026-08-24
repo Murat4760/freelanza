@@ -1,6 +1,6 @@
 # Freelanza
 
-Beta V1 of a two-sided gig marketplace mobile app. Local business owners post service gigs (web dev, UGC/content, social media, other); freelancers browse open gigs and tap **I'm Interested**.
+A two-sided gig marketplace mobile app. Local business owners post service gigs (web dev, UGC/content, social media, other); freelancers browse open gigs and tap **I'm Interested**. V2 adds in-app messaging and honor-system ratings/reviews on top of the V1 gig marketplace.
 
 ## Features
 
@@ -10,7 +10,8 @@ Beta V1 of a two-sided gig marketplace mobile app. Local business owners post se
 - Post gigs (category picker: web dev, UGC/content, social media, other) via floating **+**
 - **My Gigs** tab: list with status badge + interest counts
 - Tap a gig for detail + names of interested freelancers
-- **Profile** tab: name, role, logout
+- **Messages** tab: one conversation per matched freelancer, realtime chat, unread badges
+- **Profile** tab: name, role, average rating + reviews received, logout
 
 **Freelancers**
 
@@ -18,7 +19,15 @@ Beta V1 of a two-sided gig marketplace mobile app. Local business owners post se
 - **Browse Gigs** tab: open gigs, newest first, pull-to-refresh
 - **I'm Interested** button locks to **Interested ✓** after tapping
 - Duplicate interest taps blocked by a DB unique constraint
+- **Messages** tab: same as above, one thread per business match
 - **Profile** tab
+
+**Both roles (in a shared conversation thread)**
+
+- Realtime message thread (Supabase Realtime), auto-scrolling, unread tracking
+- Two-sided **mark complete**: both business and freelancer independently confirm before either can review
+- **Leave a review** (1–5 stars + comment) once both sides have confirmed — enforced in RLS, not just the UI
+- Reviews are public (visible to any signed-in user) and shown on the reviewee's Profile tab
 
 ## Tech stack
 
@@ -82,7 +91,7 @@ src/
     auth/                   # signup / login / check-your-email
     business/               # business-owner tab screens
     freelancer/             # freelancer tab screens
-    shared/                 # screens used by both roles
+    shared/                 # screens used by both roles (Profile, Messages, chat thread, review form)
   components/               # shared UI
   types/                    # shared TypeScript types
 supabase/
@@ -98,11 +107,16 @@ supabase/
 - Interest expression by freelancers; owners see interested freelancer names on their own gigs
 - RLS on all three tables
 
+### In V2
+
+- In-app messaging: one conversation per freelancer/gig match, realtime via Supabase Realtime, unread counts
+- Two-sided job completion (`confirm_job_complete` RPC) and honor-system 1–5 star reviews, gated in RLS on mutual confirmation
+- Average rating + review list on the Profile tab
+
 ### Explicitly out of scope (by design)
 
-- Payments
-- Chat
-- Ratings
+- Payments / escrow (reviews are honor-system until this exists)
+- Verification badges
 - Push notifications
 - Password reset
 
@@ -130,3 +144,10 @@ Quick sanity checks while you're at it:
 - The interest button locks to **Interested ✓** and stays locked across refreshes (the DB unique constraint backs it up if the same account taps from another device).
 - A can only read interests on their own gigs; other businesses' interest lists are invisible (RLS).
 - Logging back in skips role selection.
+
+6. As B: go to **Messages** — a conversation with A appears automatically (created from the match in step 4). Send a message.
+7. As A: go to **Messages**, open the thread — B's message appears with an unread badge on the list beforehand; opening the thread marks it read.
+8. Either side taps **Mark complete**; the other side does the same. Once both have confirmed, a **Review** button appears for each side.
+9. Leave a review (1–5 stars) — check the reviewee's **Profile** tab shows the updated average and the review in the list.
+
+`scripts/test-authz-v2.sh` runs the same checks as a live API-level pentest (attacker cross-user isolation, not just RLS policy inspection) against the messaging/reviews tables — same standard as `scripts/test-authz.sh` for V1.

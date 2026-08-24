@@ -9,6 +9,7 @@ import type {
   BusinessStackParamList,
   BusinessTabParamList,
   FreelancerTabParamList,
+  MessagesStackParamList,
 } from '../types/navigation';
 import LoadingView from '../components/LoadingView';
 import AuthScreen from '../screens/auth/AuthScreen';
@@ -17,12 +18,38 @@ import MyGigsScreen from '../screens/business/MyGigsScreen';
 import GigDetailScreen from '../screens/business/GigDetailScreen';
 import PostGigScreen from '../screens/business/PostGigScreen';
 import BrowseGigsScreen from '../screens/freelancer/BrowseGigsScreen';
+import ChatThreadScreen from '../screens/shared/ChatThreadScreen';
+import ConversationsListScreen from '../screens/shared/ConversationsListScreen';
 import ProfileScreen from '../screens/shared/ProfileScreen';
+import ReviewFormScreen from '../screens/shared/ReviewFormScreen';
 
 const AuthStack = createNativeStackNavigator<AuthStackParamList>();
 const BusinessStack = createNativeStackNavigator<BusinessStackParamList>();
+const MessagesStack = createNativeStackNavigator<MessagesStackParamList>();
 const BusinessTab = createBottomTabNavigator<BusinessTabParamList>();
 const FreelancerTab = createBottomTabNavigator<FreelancerTabParamList>();
+
+function MessagesNavigator() {
+  return (
+    <MessagesStack.Navigator>
+      <MessagesStack.Screen
+        name="ConversationsList"
+        component={ConversationsListScreen}
+        options={{ title: 'Messages' }}
+      />
+      <MessagesStack.Screen
+        name="ChatThread"
+        component={ChatThreadScreen}
+        options={({ route }) => ({ title: route.params.gigTitle })}
+      />
+      <MessagesStack.Screen
+        name="ReviewForm"
+        component={ReviewFormScreen}
+        options={{ title: 'Leave a Review', presentation: 'modal' }}
+      />
+    </MessagesStack.Navigator>
+  );
+}
 
 function BusinessGigsNavigator() {
   return (
@@ -84,6 +111,17 @@ export default function RootNavigator() {
           }}
         />
         <BusinessTab.Screen
+          name="MessagesTab"
+          component={MessagesNavigator}
+          options={{
+            headerShown: false,
+            title: 'Messages',
+            tabBarIcon: ({ color, size }) => (
+              <Ionicons name="chatbubbles-outline" color={color} size={size} />
+            ),
+          }}
+        />
+        <BusinessTab.Screen
           name="Profile"
           component={ProfileScreen}
           options={{
@@ -105,6 +143,17 @@ export default function RootNavigator() {
           title: 'Browse Gigs',
           tabBarIcon: ({ color, size }) => (
             <Ionicons name="search-outline" color={color} size={size} />
+          ),
+        }}
+      />
+      <FreelancerTab.Screen
+        name="MessagesTab"
+        component={MessagesNavigator}
+        options={{
+          headerShown: false,
+          title: 'Messages',
+          tabBarIcon: ({ color, size }) => (
+            <Ionicons name="chatbubbles-outline" color={color} size={size} />
           ),
         }}
       />
