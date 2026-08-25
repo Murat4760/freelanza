@@ -8,6 +8,7 @@ import { colors, fontSizes, radii, spacing } from '../../theme';
 import type { ProfileRating, ReviewRow } from '../../types/models';
 import Badge from '../../components/Badge';
 import Button from '../../components/Button';
+import EmptyState from '../../components/EmptyState';
 import ErrorText from '../../components/ErrorText';
 
 function formatDate(iso: string): string {
@@ -159,6 +160,14 @@ export default function ProfileScreen() {
           {reviews.length > 0 ? <Text style={styles.sectionHeader}>Reviews received</Text> : null}
         </>
       }
+      ListEmptyComponent={
+        <View style={styles.emptyWrap}>
+          <EmptyState
+            title="No reviews yet"
+            message="Reviews show up here once a job is marked complete by both sides."
+          />
+        </View>
+      }
     />
   );
 }
@@ -169,9 +178,11 @@ const styles = StyleSheet.create({
     backgroundColor: colors.bg,
   },
   content: {
+    flexGrow: 1,
     padding: spacing.md,
     paddingBottom: spacing.xl,
   },
+  emptyWrap: { flexGrow: 1, justifyContent: 'center' },
   card: {
     backgroundColor: colors.card,
     borderWidth: 1,
