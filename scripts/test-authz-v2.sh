@@ -182,9 +182,12 @@ LEN=$(json_array_len "$RES"); CODE=$(json_get "$RES" "code")
 check "participant cannot forge sender_id as the other participant" "$OK" "response: $RES"
 
 # 8. Anonymous (no session) tries to read messages.
+# Blocked either by RLS filtering to zero rows, or (since the defense-in-depth
+# anon table-grant revoke) by an explicit grant-level 42501 permission denial.
 RES=$(anon_call "$SUPABASE_URL/rest/v1/messages?conversation_id=eq.$CONV_ID&select=id")
 LEN=$(json_array_len "$RES")
-[ "$LEN" = "0" ] && OK=pass || OK=fail
+CODE=$(json_get "$RES" "code")
+[ "$LEN" = "0" ] || [ "$CODE" = "42501" ] && OK=pass || OK=fail
 check "anonymous (unauthenticated) requests cannot read messages" "$OK" "response: $RES"
 
 # 9. Someone (even a real participant) tries a raw UPDATE on a message (no UPDATE grant at all).

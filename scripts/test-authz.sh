@@ -160,9 +160,13 @@ LEN=$(json_array_len "$RES")
 check "gig deletion is blocked entirely (no delete policy, even for the owner)" "$OK" "response: $RES"
 
 # 7. Fully anonymous request (no user session) tries to read gigs.
+# Blocked either by RLS filtering to zero rows, or (since the defense-in-depth
+# anon table-grant revoke) by an explicit grant-level 42501 permission denial
+# — both mean the same thing: anon gets nothing. Accept either form.
 RES=$(anon_call "$SUPABASE_URL/rest/v1/gigs?select=id")
 LEN=$(json_array_len "$RES")
-[ "$LEN" = "0" ] && OK=pass || OK=fail
+CODE=$(json_get "$RES" "code")
+[ "$LEN" = "0" ] || [ "$CODE" = "42501" ] && OK=pass || OK=fail
 check "anonymous (unauthenticated) requests cannot read gigs" "$OK" "response: $RES"
 
 echo

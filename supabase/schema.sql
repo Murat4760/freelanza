@@ -444,3 +444,22 @@ grant select on public.conversation_summaries, public.profile_ratings to authent
 -- ---------------------------------------------------------------------------
 
 alter publication supabase_realtime add table public.messages;
+
+-- ===========================================================================
+-- Pre-distribution audit fix — anon table grants (defense-in-depth)
+-- ===========================================================================
+
+-- `anon` should have zero ability to touch any table in this app (every
+-- feature requires auth). RLS already blocks anon on everything (verified
+-- live), but Supabase grants anon raw table-level SELECT/INSERT/UPDATE/
+-- DELETE by default at table creation — close that gap explicitly rather
+-- than relying solely on RLS staying enabled. Same reasoning as the
+-- TRUNCATE revoke above.
+revoke select, insert, update, delete on
+  public.profiles, public.gigs, public.interests,
+  public.conversations, public.messages, public.job_completions, public.reviews
+from anon;
+
+revoke select, insert, update, delete, truncate on
+  public.conversation_summaries, public.profile_ratings
+from anon;
