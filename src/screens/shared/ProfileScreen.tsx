@@ -73,8 +73,14 @@ export default function ProfileScreen() {
         .eq('reviewee_id', profile.id)
         .order('created_at', { ascending: false }),
     ]);
-    if (!ratingRes.error) setRating((ratingRes.data as unknown as ProfileRating) ?? null);
-    if (!reviewsRes.error) setReviews((reviewsRes.data ?? []) as unknown as ReviewRow[]);
+    const failure = ratingRes.error ?? reviewsRes.error;
+    if (failure) {
+      setError(failure.message);
+      return;
+    }
+    setRating((ratingRes.data as unknown as ProfileRating) ?? null);
+    setReviews((reviewsRes.data ?? []) as unknown as ReviewRow[]);
+    setError(null);
   }, [profile]);
 
   useEffect(() => {

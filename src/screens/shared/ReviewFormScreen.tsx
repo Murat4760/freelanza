@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -44,9 +44,16 @@ export default function ReviewFormScreen({ route, navigation }: Props) {
   const [comment, setComment] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Same state-vs-ref timing gap as BrowseGigsScreen/ChatThreadScreen: two
+  // rapid taps can both read `submitting` as false before the first tap's
+  // setSubmitting(true) commits. The DB unique constraint keeps a duplicate
+  // insert harmless, but without this guard both calls would reach
+  // navigation.goBack(), popping two screens instead of one.
+  const submittingRef = useRef(false);
 
   const handleSubmit = useCallback(async (): Promise<void> => {
-    if (!profile || rating < 1) return;
+    if (!profile || rating < 1 || submittingRef.current) return;
+    submittingRef.current = true;
     setSubmitting(true);
     setError(null);
     const { error: insertError } = await supabase.from('reviews').insert({
@@ -62,6 +69,7 @@ export default function ReviewFormScreen({ route, navigation }: Props) {
     // retried tap) — the intended end state either way.
     if (insertError && insertError.code !== UNIQUE_VIOLATION) {
       setError(insertError.message);
+      submittingRef.current = false;
       setSubmitting(false);
       return;
     }

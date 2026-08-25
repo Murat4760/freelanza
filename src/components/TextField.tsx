@@ -12,6 +12,11 @@ export interface TextFieldProps {
   multiline?: boolean;
   autoCapitalize?: 'none' | 'sentences' | 'words';
   keyboardType?: KeyboardTypeOptions;
+  /** Overrides the accessible name. Defaults to `label`, falling back to
+   * `placeholder` for fields with no visible label (e.g. a chat composer) —
+   * without this, a screen reader announces an unlabeled blank field once
+   * the placeholder is replaced by typed text. */
+  accessibilityLabel?: string;
 }
 
 export default function TextField({
@@ -24,6 +29,7 @@ export default function TextField({
   multiline = false,
   autoCapitalize = 'sentences',
   keyboardType = 'default',
+  accessibilityLabel,
 }: TextFieldProps) {
   return (
     <View style={styles.wrapper}>
@@ -38,6 +44,7 @@ export default function TextField({
         multiline={multiline}
         autoCapitalize={autoCapitalize}
         keyboardType={keyboardType}
+        accessibilityLabel={accessibilityLabel || label || placeholder}
       />
       {error ? <Text style={styles.error}>{error}</Text> : null}
     </View>

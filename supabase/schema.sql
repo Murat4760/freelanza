@@ -463,3 +463,23 @@ from anon;
 revoke select, insert, update, delete, truncate on
   public.conversation_summaries, public.profile_ratings
 from anon;
+
+-- ===========================================================================
+-- Pre-distribution audit fix — length constraints on unbounded free-text
+-- ===========================================================================
+
+-- Every other free-text field already had a length CHECK (messages.content,
+-- 1-4000 chars) except these five. Same reasoning as above: a direct REST
+-- call could otherwise insert an unbounded string that gets fetched and
+-- rendered by every other user's client — a storage-bloat/client-side DoS
+-- vector, not just tidiness.
+alter table public.gigs
+  add constraint gigs_title_length check (char_length(title) between 1 and 200),
+  add constraint gigs_description_length check (char_length(description) between 1 and 5000),
+  add constraint gigs_budget_note_length check (budget_note is null or char_length(budget_note) <= 200);
+
+alter table public.profiles
+  add constraint profiles_full_name_length check (char_length(full_name) between 1 and 100);
+
+alter table public.reviews
+  add constraint reviews_comment_length check (comment is null or char_length(comment) <= 2000);

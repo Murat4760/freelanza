@@ -96,12 +96,13 @@ export default function ChatThreadScreen({ route, navigation }: Props) {
         .eq('reviewer_id', myId)
         .maybeSingle(),
     ]);
-    if (!completionRes.error) {
-      setCompletion((completionRes.data as unknown as JobCompletion) ?? null);
+    const failure = completionRes.error ?? reviewRes.error;
+    if (failure) {
+      setError(failure.message);
+      return;
     }
-    if (!reviewRes.error) {
-      setAlreadyReviewed(!!reviewRes.data);
-    }
+    setCompletion((completionRes.data as unknown as JobCompletion) ?? null);
+    setAlreadyReviewed(!!reviewRes.data);
   }, [conversationId, myId]);
 
   useEffect(() => {
@@ -281,6 +282,7 @@ export default function ChatThreadScreen({ route, navigation }: Props) {
         <View style={styles.inputWrap}>
           <TextField
             label=""
+            accessibilityLabel="Message"
             value={input}
             onChangeText={setInput}
             placeholder="Message..."
