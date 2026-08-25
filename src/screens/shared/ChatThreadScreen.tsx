@@ -57,6 +57,12 @@ export default function ChatThreadScreen({ route, navigation }: Props) {
   const [alreadyReviewed, setAlreadyReviewed] = useState(false);
 
   const listRef = useRef<FlatList<Message>>(null);
+  // Guards against a rapid double-tap queueing two native Alert.alert
+  // dialogs (Alert.alert doesn't block JS execution, so two fast taps both
+  // fire it before `confirming` state — set only once the RPC itself starts
+  // — has a chance to disable the button). See pendingRef in
+  // BrowseGigsScreen.tsx for the same state-vs-ref timing issue.
+  const confirmDialogOpenRef = useRef(false);
 
   useEffect(() => {
     navigation.setOptions({ title: gigTitle });
@@ -169,13 +175,28 @@ export default function ChatThreadScreen({ route, navigation }: Props) {
   }, [conversationId]);
 
   const confirmMarkComplete = useCallback(() => {
+    if (confirmDialogOpenRef.current) return;
+    confirmDialogOpenRef.current = true;
     Alert.alert(
       'Mark this job complete?',
       "Confirm only once the work is actually done. Once both sides confirm, you'll be able to leave a review.",
       [
-        { text: 'Cancel', style: 'cancel' },
-        { text: 'Confirm', onPress: () => void handleConfirmComplete() },
-      ]
+        {
+          text: 'Cancel',
+          style: 'cancel',
+          onPress: () => {
+            confirmDialogOpenRef.current = false;
+          },
+        },
+        {
+          text: 'Confirm',
+          onPress: () => {
+            confirmDialogOpenRef.current = false;
+            void handleConfirmComplete();
+          },
+        },
+      ],
+      { onDismiss: () => { confirmDialogOpenRef.current = false; } }
     );
   }, [handleConfirmComplete]);
 

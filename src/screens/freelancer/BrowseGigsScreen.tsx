@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { FlatList, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { useAuth } from '../../context/AuthContext';
 import { categoryLabel } from '../../lib/categories';
@@ -63,6 +63,14 @@ export default function BrowseGigsScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pendingId, setPendingId] = useState<string | null>(null);
+  // React state updates from an event handler aren't guaranteed to commit
+  // before a near-simultaneous second tap's handler reads its closure (both
+  // taps can be pulled off the native event queue before React re-renders),
+  // so `pendingId` alone can't fully guard against a double-tap. A ref is
+  // read/written synchronously across separate event dispatches and closes
+  // that gap. (The DB unique constraint is still the real correctness
+  // backstop — this only tightens the UX-level guard.)
+  const pendingRef = useRef<string | null>(null);
 
   const load = useCallback(
     async (mode: 'initial' | 'refresh'): Promise<void> => {
@@ -102,7 +110,8 @@ export default function BrowseGigsScreen() {
 
   const handleInterest = useCallback(
     async (gig: FeedGig): Promise<void> => {
-      if (!freelancerId || gig.interested || pendingId !== null) return;
+      if (!freelancerId || gig.interested || pendingRef.current !== null) return;
+      pendingRef.current = gig.id;
       setPendingId(gig.id);
 
       const { error: insertError } = await supabase
@@ -123,9 +132,10 @@ export default function BrowseGigsScreen() {
         void ensureConversation(gig.id, gig.business_id, freelancerId);
       }
 
+      pendingRef.current = null;
       setPendingId(null);
     },
-    [freelancerId, pendingId]
+    [freelancerId]
   );
 
   if (!profile) return null;
