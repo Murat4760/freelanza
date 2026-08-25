@@ -89,7 +89,10 @@ export default function RoleSelectionScreen() {
           <TextField
             label="Full name"
             value={fullName}
-            onChangeText={setFullName}
+            onChangeText={(t) => {
+              setFullName(t);
+              if (nameFieldError) setNameFieldError(null);
+            }}
             error={nameFieldError}
             placeholder="Your name"
             autoCapitalize="words"

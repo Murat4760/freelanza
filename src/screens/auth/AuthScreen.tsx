@@ -94,7 +94,10 @@ export default function AuthScreen() {
           <TextField
             label="Email"
             value={email}
-            onChangeText={setEmail}
+            onChangeText={(t) => {
+              setEmail(t);
+              if (emailFieldError) setEmailFieldError(null);
+            }}
             error={emailFieldError}
             placeholder="you@example.com"
             autoCapitalize="none"
@@ -103,7 +106,10 @@ export default function AuthScreen() {
           <TextField
             label="Password"
             value={password}
-            onChangeText={setPassword}
+            onChangeText={(t) => {
+              setPassword(t);
+              if (passwordFieldError) setPasswordFieldError(null);
+            }}
             error={passwordFieldError}
             placeholder="At least 6 characters"
             secureTextEntry

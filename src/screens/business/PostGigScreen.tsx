@@ -27,9 +27,25 @@ export default function PostGigScreen({ navigation }: Props) {
 
   if (!profile) return null;
 
+  // Mirrors the DB CHECK constraints (gigs_title_length / gigs_description_length)
+  // so an over-length submission gets a friendly message here instead of the
+  // raw Postgres constraint-violation error surfaced from the insert below.
+  const TITLE_MAX = 200;
+  const DESCRIPTION_MAX = 5000;
+
   const validate = (): boolean => {
-    const nextTitleError = title.trim() ? null : 'Title is required.';
-    const nextDescriptionError = description.trim() ? null : 'Description is required.';
+    const trimmedTitle = title.trim();
+    const trimmedDescription = description.trim();
+    let nextTitleError: string | null = null;
+    if (!trimmedTitle) nextTitleError = 'Title is required.';
+    else if (trimmedTitle.length > TITLE_MAX) {
+      nextTitleError = `Title must be ${TITLE_MAX} characters or fewer.`;
+    }
+    let nextDescriptionError: string | null = null;
+    if (!trimmedDescription) nextDescriptionError = 'Description is required.';
+    else if (trimmedDescription.length > DESCRIPTION_MAX) {
+      nextDescriptionError = `Description must be ${DESCRIPTION_MAX} characters or fewer.`;
+    }
     const nextCategoryError = category ? null : 'Pick a category.';
     setTitleError(nextTitleError);
     setDescriptionError(nextDescriptionError);
