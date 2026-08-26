@@ -3,6 +3,7 @@ import {
   Alert,
   FlatList,
   KeyboardAvoidingView,
+  Modal,
   Platform,
   Pressable,
   StyleSheet,
@@ -57,12 +58,7 @@ export default function ChatThreadScreen({ route, navigation }: Props) {
   const [alreadyReviewed, setAlreadyReviewed] = useState(false);
 
   const listRef = useRef<FlatList<Message>>(null);
-  // Guards against a rapid double-tap queueing two native Alert.alert
-  // dialogs (Alert.alert doesn't block JS execution, so two fast taps both
-  // fire it before `confirming` state — set only once the RPC itself starts
-  // — has a chance to disable the button). See pendingRef in
-  // BrowseGigsScreen.tsx for the same state-vs-ref timing issue.
-  const confirmDialogOpenRef = useRef(false);
+  const [confirmModalVisible, setConfirmModalVisible] = useState(false);
 
   useEffect(() => {
     navigation.setOptions({ title: gigTitle });
@@ -175,30 +171,9 @@ export default function ChatThreadScreen({ route, navigation }: Props) {
     setConfirming(false);
   }, [conversationId]);
 
-  const confirmMarkComplete = useCallback(() => {
-    if (confirmDialogOpenRef.current) return;
-    confirmDialogOpenRef.current = true;
-    Alert.alert(
-      'Mark this job complete?',
-      "Confirm only once the work is actually done. Once both sides confirm, you'll be able to leave a review.",
-      [
-        {
-          text: 'Cancel',
-          style: 'cancel',
-          onPress: () => {
-            confirmDialogOpenRef.current = false;
-          },
-        },
-        {
-          text: 'Confirm',
-          onPress: () => {
-            confirmDialogOpenRef.current = false;
-            void handleConfirmComplete();
-          },
-        },
-      ],
-      { onDismiss: () => { confirmDialogOpenRef.current = false; } }
-    );
+  const handleConfirmModalConfirm = useCallback(() => {
+    setConfirmModalVisible(false);
+    void handleConfirmComplete();
   }, [handleConfirmComplete]);
 
   if (!profile || !myId) return null;
@@ -254,7 +229,7 @@ export default function ChatThreadScreen({ route, navigation }: Props) {
               variant="secondary"
               loading={confirming}
               disabled={confirming}
-              onPress={confirmMarkComplete}
+              onPress={() => setConfirmModalVisible(true)}
             />
           </View>
         )}
@@ -302,6 +277,39 @@ export default function ChatThreadScreen({ route, navigation }: Props) {
           <Ionicons name="arrow-up" size={20} color={colors.primaryText} />
         </Pressable>
       </View>
+
+      <Modal
+        visible={confirmModalVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setConfirmModalVisible(false)}
+      >
+        <Pressable
+          style={styles.modalBackdrop}
+          onPress={() => setConfirmModalVisible(false)}
+        >
+          <Pressable style={styles.modalCard} onPress={() => {}}>
+            <Text style={styles.modalTitle}>Mark this job complete?</Text>
+            <Text style={styles.modalBody}>
+              Confirm only once the work is actually done. Once both sides confirm, you'll be
+              able to leave a review.
+            </Text>
+            <View style={styles.modalActions}>
+              <Button
+                title="Cancel"
+                variant="secondary"
+                onPress={() => setConfirmModalVisible(false)}
+                style={styles.modalButton}
+              />
+              <Button
+                title="Confirm"
+                onPress={handleConfirmModalConfirm}
+                style={styles.modalButton}
+              />
+            </View>
+          </Pressable>
+        </Pressable>
+      </Modal>
     </KeyboardAvoidingView>
   );
 }
@@ -367,4 +375,31 @@ const styles = StyleSheet.create({
   },
   sendButtonDisabled: { opacity: 0.4 },
   sendButtonPressed: { opacity: 0.85 },
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(36, 31, 22, 0.5)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: spacing.lg,
+  },
+  modalCard: {
+    width: '100%',
+    maxWidth: 400,
+    backgroundColor: colors.card,
+    borderRadius: radii.lg,
+    padding: spacing.lg,
+  },
+  modalTitle: { fontSize: fontSizes.lg, fontWeight: '700', color: colors.text },
+  modalBody: {
+    marginTop: spacing.sm,
+    fontSize: fontSizes.sm,
+    color: colors.textMuted,
+    lineHeight: fontSizes.sm * 1.5,
+  },
+  modalActions: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+    marginTop: spacing.lg,
+  },
+  modalButton: { flex: 1 },
 });
