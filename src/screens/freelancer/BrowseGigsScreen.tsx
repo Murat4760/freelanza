@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { FlatList, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { useAuth } from '../../context/AuthContext';
+import { formatDate, t } from '../../i18n';
 import { categoryLabel } from '../../lib/categories';
 import { ensureConversation } from '../../lib/conversations';
 import { supabase } from '../../lib/supabase';
@@ -25,16 +26,16 @@ function GigCard({ gig, pending, onInterest }: GigCardProps) {
     <View style={styles.card}>
       <Text style={styles.cardTitle}>{gig.title}</Text>
       <Text style={styles.cardMeta}>
-        {categoryLabel(gig.category) + ' · by ' + gig.business_name}
+        {t('feed.meta', { category: categoryLabel(gig.category), business: gig.business_name })}
       </Text>
       {gig.budget_note ? (
-        <Text style={styles.cardSmall}>{'Est. budget: ' + gig.budget_note}</Text>
+        <Text style={styles.cardSmall}>{t('feed.budget', { budget: gig.budget_note })}</Text>
       ) : null}
       <Text style={styles.cardSmall}>
-        {'Posted ' + new Date(gig.created_at).toLocaleDateString()}
+        {t('feed.postedOn', { date: formatDate(gig.created_at) })}
       </Text>
       <Button
-        title={gig.interested ? 'Interested ✓' : "I'm Interested"}
+        title={gig.interested ? t('feed.interestedDone') : t('feed.interested')}
         variant={gig.interested ? 'secondary' : 'primary'}
         disabled={gig.interested}
         loading={pending}
@@ -49,7 +50,7 @@ function toFeedGig(row: FeedRow, myInterests: Set<string>): FeedGig {
   const { profiles, ...gig } = row;
   return {
     ...gig,
-    business_name: profiles?.full_name ?? 'Business',
+    business_name: profiles?.full_name ?? t('feed.businessFallback'),
     interested: myInterests.has(gig.id),
   };
 }
@@ -146,7 +147,7 @@ export default function BrowseGigsScreen() {
       <View style={styles.centered}>
         <Text style={styles.errorMessage}>{error}</Text>
         <Button
-          title="Retry"
+          title={t('common.retry')}
           onPress={() => {
             void load('initial');
           }}
@@ -183,8 +184,8 @@ export default function BrowseGigsScreen() {
         ListEmptyComponent={
           <View style={styles.emptyWrap}>
             <EmptyState
-              title="No open gigs right now"
-              message="Pull to refresh, or check back later."
+              title={t('feed.emptyTitle')}
+              message={t('feed.emptyMessage')}
             />
           </View>
         }

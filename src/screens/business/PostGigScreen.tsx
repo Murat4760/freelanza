@@ -6,6 +6,7 @@ import CategoryPicker from '../../components/CategoryPicker';
 import ErrorText from '../../components/ErrorText';
 import TextField from '../../components/TextField';
 import { useAuth } from '../../context/AuthContext';
+import { t } from '../../i18n';
 import { supabase } from '../../lib/supabase';
 import { colors, spacing } from '../../theme';
 import type { GigCategory } from '../../types/models';
@@ -37,16 +38,16 @@ export default function PostGigScreen({ navigation }: Props) {
     const trimmedTitle = title.trim();
     const trimmedDescription = description.trim();
     let nextTitleError: string | null = null;
-    if (!trimmedTitle) nextTitleError = 'Title is required.';
+    if (!trimmedTitle) nextTitleError = t('postGig.titleRequired');
     else if (trimmedTitle.length > TITLE_MAX) {
-      nextTitleError = `Title must be ${TITLE_MAX} characters or fewer.`;
+      nextTitleError = t('postGig.titleTooLong', { max: TITLE_MAX });
     }
     let nextDescriptionError: string | null = null;
-    if (!trimmedDescription) nextDescriptionError = 'Description is required.';
+    if (!trimmedDescription) nextDescriptionError = t('postGig.descriptionRequired');
     else if (trimmedDescription.length > DESCRIPTION_MAX) {
-      nextDescriptionError = `Description must be ${DESCRIPTION_MAX} characters or fewer.`;
+      nextDescriptionError = t('postGig.descriptionTooLong', { max: DESCRIPTION_MAX });
     }
-    const nextCategoryError = category ? null : 'Pick a category.';
+    const nextCategoryError = category ? null : t('postGig.categoryRequired');
     setTitleError(nextTitleError);
     setDescriptionError(nextDescriptionError);
     setCategoryError(nextCategoryError);
@@ -80,30 +81,30 @@ export default function PostGigScreen({ navigation }: Props) {
       keyboardShouldPersistTaps="handled"
     >
       <TextField
-        label="Title"
+        label={t('postGig.titleLabel')}
         value={title}
-        onChangeText={(t) => {
-          setTitle(t);
+        onChangeText={(text) => {
+          setTitle(text);
           if (titleError) setTitleError(null);
         }}
-        placeholder="e.g. Instagram reels for our cafe"
+        placeholder={t('postGig.titlePlaceholder')}
         error={titleError}
         autoCapitalize="sentences"
       />
       <TextField
-        label="Description"
+        label={t('postGig.descriptionLabel')}
         value={description}
-        onChangeText={(t) => {
-          setDescription(t);
+        onChangeText={(text) => {
+          setDescription(text);
           if (descriptionError) setDescriptionError(null);
         }}
-        placeholder="What needs doing, and what does done look like?"
+        placeholder={t('postGig.descriptionPlaceholder')}
         error={descriptionError}
         multiline
         autoCapitalize="sentences"
       />
       <CategoryPicker
-        label="Category"
+        label={t('postGig.categoryLabel')}
         value={category}
         onChange={(c) => {
           setCategory(c);
@@ -112,17 +113,17 @@ export default function PostGigScreen({ navigation }: Props) {
         error={categoryError}
       />
       <TextField
-        label="Estimated budget (optional, not a payment)"
+        label={t('postGig.budgetLabel')}
         value={budgetNote}
         onChangeText={setBudgetNote}
-        placeholder="e.g. ₺2000-3000 est."
+        placeholder={t('postGig.budgetPlaceholder')}
         autoCapitalize="none"
       />
 
       <View style={styles.submitBlock}>
         <ErrorText message={submitError} />
         <Button
-          title="Post Gig"
+          title={t('postGig.submit')}
           onPress={() => void onSubmit()}
           loading={submitting}
           disabled={submitting}

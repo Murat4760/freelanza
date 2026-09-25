@@ -6,6 +6,7 @@ import Badge from '../../components/Badge';
 import Button from '../../components/Button';
 import ErrorText from '../../components/ErrorText';
 import LoadingView from '../../components/LoadingView';
+import { formatDate, t } from '../../i18n';
 import { categoryLabel } from '../../lib/categories';
 import { supabase } from '../../lib/supabase';
 import { colors, fontSizes, radii, spacing } from '../../theme';
@@ -14,18 +15,18 @@ import type { BusinessStackParamList } from '../../types/navigation';
 
 type Props = NativeStackScreenProps<BusinessStackParamList, 'GigDetail'>;
 
-function formatDate(iso: string): string {
-  return new Date(iso).toLocaleDateString();
-}
-
 function InterestItem({ interest }: { interest: InterestRow }) {
   return (
     <View style={styles.interestRow}>
       <Ionicons name="person-circle-outline" size={22} color={colors.textMuted} />
       <View style={styles.interestBody}>
         {/* V1 shows names only — contact details are a future feature. */}
-        <Text style={styles.interestName}>{interest.profiles?.full_name ?? 'Freelancer'}</Text>
-        <Text style={styles.muted}>Interested on {formatDate(interest.created_at)}</Text>
+        <Text style={styles.interestName}>
+          {interest.profiles?.full_name ?? t('gigDetail.freelancerFallback')}
+        </Text>
+        <Text style={styles.muted}>
+          {t('gigDetail.interestedOn', { date: formatDate(interest.created_at) })}
+        </Text>
       </View>
     </View>
   );
@@ -90,11 +91,15 @@ export default function GigDetailScreen({ route }: Props) {
 
   const confirmClose = useCallback(() => {
     Alert.alert(
-      'Close this gig?',
-      'Freelancers will no longer see it in their feed. It cannot be reopened from the app.',
+      t('gigDetail.closeConfirmTitle'),
+      t('gigDetail.closeConfirmMessage'),
       [
-        { text: 'Cancel', style: 'cancel' },
-        { text: 'Close gig', style: 'destructive', onPress: () => void closeGig() },
+        { text: t('common.cancel'), style: 'cancel' },
+        {
+          text: t('gigDetail.closeConfirmAction'),
+          style: 'destructive',
+          onPress: () => void closeGig(),
+        },
       ]
     );
   }, [closeGig]);
@@ -104,8 +109,8 @@ export default function GigDetailScreen({ route }: Props) {
   if (error || !gig) {
     return (
       <View style={styles.centered}>
-        <Text style={styles.errorText}>{error ?? 'Gig not found.'}</Text>
-        <Button title="Retry" onPress={() => void load()} style={styles.retryButton} />
+        <Text style={styles.errorText}>{error ?? t('gigDetail.notFound')}</Text>
+        <Button title={t('common.retry')} onPress={() => void load()} style={styles.retryButton} />
       </View>
     );
   }
@@ -116,7 +121,7 @@ export default function GigDetailScreen({ route }: Props) {
       <Text style={styles.title}>{gig.title}</Text>
       <View style={styles.metaRow}>
         <Badge
-          label={gig.status === 'open' ? 'Open' : 'Closed'}
+          label={gig.status === 'open' ? t('gigDetail.statusOpen') : t('gigDetail.statusClosed')}
           tone={gig.status === 'open' ? 'open' : 'closed'}
         />
         <Text style={styles.muted}>{categoryLabel(gig.category)}</Text>
@@ -126,16 +131,20 @@ export default function GigDetailScreen({ route }: Props) {
 
       {gig.budget_note ? (
         <View style={styles.budgetBlock}>
-          <Text style={styles.muted}>Estimated budget (not a payment)</Text>
+          <Text style={styles.muted}>{t('gigDetail.budgetLabel')}</Text>
           <Text style={styles.budgetNote}>{gig.budget_note}</Text>
         </View>
       ) : null}
 
-      <Text style={styles.postedAt}>Posted {formatDate(gig.created_at)}</Text>
+      <Text style={styles.postedAt}>
+        {t('gigDetail.postedOn', { date: formatDate(gig.created_at) })}
+      </Text>
 
-      <Text style={styles.sectionHeader}>Interested freelancers ({interests.length})</Text>
+      <Text style={styles.sectionHeader}>
+        {t('gigDetail.interestedHeader', { count: interests.length })}
+      </Text>
       {interests.length === 0 ? (
-        <Text style={styles.muted}>No interest yet. Check back soon.</Text>
+        <Text style={styles.muted}>{t('gigDetail.noInterest')}</Text>
       ) : (
         interests.map((interest) => <InterestItem key={interest.id} interest={interest} />)
       )}
@@ -144,7 +153,7 @@ export default function GigDetailScreen({ route }: Props) {
         <View style={styles.closeBlock}>
           <ErrorText message={closeError} />
           <Button
-            title="Close this gig"
+            title={t('gigDetail.closeButton')}
             variant="danger"
             loading={closing}
             disabled={closing}
@@ -152,9 +161,7 @@ export default function GigDetailScreen({ route }: Props) {
           />
         </View>
       ) : (
-        <Text style={styles.closedNote}>
-          This gig is closed and no longer appears to freelancers.
-        </Text>
+        <Text style={styles.closedNote}>{t('gigDetail.closedNote')}</Text>
       )}
     </ScrollView>
   );
