@@ -145,6 +145,8 @@ const en: Record<TranslationKey, string> = {
 
   // --- motion + toast (T16a) ---
 
+  // --- push notifications (T14) ---
+
 };
 
 export default en;

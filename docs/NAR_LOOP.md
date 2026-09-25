@@ -218,7 +218,7 @@ Status: `[ ]` todo · `[~]` in progress · `[x]` done (SHA) · `[!]` blocked (re
   - Hide `deleted_at` users' gigs from the feed.
   - Section 5: the deploy command, plus the need for a web deletion page URL on the Play listing.
 
-- [ ] **T14 Push notifications** · needs: T04, T07
+- [~] **T14 Push notifications** · needs: T04, T07
   - Migration: `push_tokens` (`user_id`, `token` unique, `platform`, `updated_at`) with RLS for your own rows.
   - Client: ask for permission after the first successful action (not at launch), register the Expo push token, and upsert it. Tapping a notification deep-links into the chat or gig.
   - Edge Function `notify`: triggered on `interests` INSERT (→ the business: "X işine başvurdu", X applied to your gig) and on `messages` INSERT (→ the recipient, with a preview). Skip the send if the recipient is blocked or deleted. Uses the Expo Push API.
