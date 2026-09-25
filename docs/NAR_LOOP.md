@@ -225,12 +225,15 @@ Status: `[ ]` todo · `[~]` in progress · `[x]` done (SHA) · `[!]` blocked (re
 
 ### P2: Bug fixes
 
-- [ ] **T15 Chat and list reliability** · needs: T04
+- [x] **T15 Chat and list reliability** · needs: T04 · (split)
   - Use react-native-keyboard-controller in `ChatThreadScreen` and drop the iOS offset of 90.
   - Refetch messages when the screen gains focus and when `AppState` goes back to active.
   - Remove the duplicate `useEffect` loads where `useFocusEffect` already loads (`ConversationsListScreen`, `ProfileScreen`).
   - Give the chat its own `ChatInput` component (no `TextField` hack).
   - Add a `friendlyError(err)` in `src/lib/errors.ts` that maps common Supabase/Postgres codes (23505, 23514, 42501, network) to Turkish `t()` messages, and use it everywhere `error.message` is shown.
+  - split (so feature agents running in parallel can use the helper from day one):
+    - [x] **T15a** · 4a8378a · `src/lib/errors.ts` `friendlyError()` + `errors.*` keys (orchestrator)
+    - [ ] **T15b** · needs: T04, T05, T06, T07, T08 · everything else in T15: keyboard-controller chat, refetch on focus/AppState, dedupe loads, `ChatInput`, and apply `friendlyError` at every existing `error.message` call site
 
 ### P3: Premium motion and UX
 
