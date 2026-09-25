@@ -34,6 +34,15 @@
           "resizeMode": "contain",
           "backgroundColor": "#F2ECD9"
         }
+      ],
+      "expo-localization",
+      "expo-font",
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/android-icon-monochrome.png",
+          "color": "#B54834"
+        }
       ]
     ]
   }

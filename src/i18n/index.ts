@@ -1,13 +1,17 @@
+import { getLocales } from 'expo-localization';
 import en from './en';
 import tr from './tr';
 
 export type TranslationKey = keyof typeof tr;
 export type Language = 'tr' | 'en';
 
-// Turkish by default; English only when the device language isn't Turkish.
-// Hardcoded to 'tr' until expo-localization is installed (T04).
+// Turkish by default; English only when the device reports a language and it
+// isn't Turkish. Read once at startup — changing the phone's language takes
+// effect on the next app launch.
 function resolveLanguage(): Language {
-  return 'tr';
+  const code = getLocales()[0]?.languageCode;
+  if (!code) return 'tr';
+  return code === 'tr' ? 'tr' : 'en';
 }
 
 export const language: Language = resolveLanguage();
