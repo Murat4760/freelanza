@@ -164,7 +164,8 @@ Status: `[ ]` todo · `[~]` in progress · `[x]` done (SHA) · `[!]` blocked (re
   - `password`: add "Şifremi unuttum" (forgot password) using `resetPasswordForEmail` + OTP type `recovery` + a new-password screen.
   - Section 5: the email template must include `{{ .Token }}`; "Confirm email" settings as they apply to the chosen method; and **custom SMTP is required**, because Supabase's built-in email is rate-limited for testing only.
 
-- [~] **T07 Conversation trigger** · needs: T03
+- [x] **T07 Conversation trigger** · needs: T03 · a9bfd62
+  - policy decision: `conversations_ins_freelancer_matched` **dropped** and INSERT revoked — nothing in the app inserts conversations any more, so least privilege wins over "harmless". Verified on local Postgres 16: trigger opens exactly one conversation, both participants see it, direct insert → permission denied, duplicate interest → 23505 (already treated as success), function not callable as RPC.
   - Migration: a `SECURITY DEFINER` function + `after insert on interests` trigger that inserts the conversation (`on conflict do nothing`).
   - Delete `reconcileFreelancerConversations` and the `ensureConversation` call and file.
   - Update the RLS insert policy on `conversations` only if it's now unused (keep it if harmless, and say which).
@@ -315,6 +316,11 @@ Already known before the loop starts:
 **T04**
 - [ ] Build and install the dev client once (it contains every native package the remaining tasks need): on your machine run `npx eas-cli@latest build --profile development -p android`, install the APK from the link on your phone, then run `npx expo start --dev-client` and scan the QR code. Rebuild only if a later task says so.
 
+**Migrations (all tasks) — apply in filename order, never skip one.** Either paste each new file from `supabase/migrations/` into Supabase Dashboard → SQL Editor → New query → Run, or from your machine run `npx supabase link --project-ref pknvqspnqmxfoyfzkzzi` once, then `npx supabase db push`. After applying, run `./scripts/test-authz-v2.sh` (needs `.env`) and expect 0 failures.
+
+**T07**
+- [ ] Apply `20260925130000_conversation_trigger.sql` (it also backfills conversations for every existing interest).
+
 **T02**
 - [ ] Create the EAS project once on your machine: `npx eas-cli@latest login` then `npx eas-cli@latest init` (writes `extra.eas.projectId` + `owner` into `app.json` — commit that).
 - [ ] Set the Supabase env vars in EAS for **all three** environments (the app throws at startup without them, and `.env` is not uploaded):
@@ -331,6 +337,7 @@ Already known before the loop starts:
 - T02: after installing a build, the launcher label reads **Nar**, the splash is the pomegranate icon on warm paper (#F2ECD9), and the sign-in title says "Nar".
 - T03: the whole app is in Turkish: sign-in reads "Giriş yap", tabs read "İlanlarım / Mesajlar / Profil" (business) or "İlanlar / Mesajlar / Profil" (freelancer), and every date looks like "25 Eyl 2026" with 24-hour times in chat.
 - T04: the dev client opens the app normally (no red screen), and with the phone set to English the UI switches to English after relaunching.
+- T07: as a freelancer tap "İlgileniyorum" on a gig, open Mesajlar → the new chat is already there (pull to refresh once); as the business the same chat shows up in Mesajlar.
 
 ---
 
