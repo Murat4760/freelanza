@@ -169,6 +169,8 @@ const tr = {
   'errors.rateLimited': 'Çok fazla deneme yaptın. Biraz bekleyip tekrar dene.',
 
   // --- motion + toast (T16a) ---
+  'toast.dismiss': 'Bildirimi kapat',
+  'toast.errorLabel': 'Hata: {message}',
 
   // --- push notifications (T14) ---
 

@@ -170,6 +170,8 @@ const en: Record<TranslationKey, string> = {
   'errors.rateLimited': 'Too many attempts. Wait a bit and try again.',
 
   // --- motion + toast (T16a) ---
+  'toast.dismiss': 'Dismiss notification',
+  'toast.errorLabel': 'Error: {message}',
 
   // --- push notifications (T14) ---
 
