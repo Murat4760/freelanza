@@ -136,6 +136,13 @@ const en: Record<TranslationKey, string> = {
 
   // --- profile fields + edit profile (T08) ---
 
+  // --- errors (T15) ---
+  'errors.duplicate': "You've already done that.",
+  'errors.invalidValue': "One of the values isn't valid. Check it and try again.",
+  'errors.notAllowed': "You don't have permission to do that.",
+  'errors.network': 'You seem to be offline. Check your connection and try again.',
+  'errors.rateLimited': 'Too many attempts. Wait a bit and try again.',
+
 };
 
 export default en;

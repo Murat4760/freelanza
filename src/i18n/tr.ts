@@ -135,6 +135,13 @@ const tr = {
 
   // --- profile fields + edit profile (T08) ---
 
+  // --- errors (T15) ---
+  'errors.duplicate': 'Bunu zaten yapmışsın.',
+  'errors.invalidValue': 'Girdiğin bilgilerden biri geçerli değil. Kontrol edip tekrar dene.',
+  'errors.notAllowed': 'Bunu yapmaya yetkin yok.',
+  'errors.network': 'İnternet bağlantın yok gibi. Bağlantını kontrol edip tekrar dene.',
+  'errors.rateLimited': 'Çok fazla deneme yaptın. Biraz bekleyip tekrar dene.',
+
 };
 
 export default tr;
