@@ -81,7 +81,7 @@ export default function RoleSelectionScreen() {
           contentContainerStyle={styles.content}
           keyboardShouldPersistTaps="handled"
         >
-          <Text style={styles.title}>Welcome to Freelanza</Text>
+          <Text style={styles.title}>Welcome to Nar</Text>
           <Text style={styles.subtitle}>
             Tell us who you are — you can&apos;t change this later in the beta.
           </Text>

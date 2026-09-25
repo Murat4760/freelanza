@@ -88,7 +88,7 @@ export default function AuthScreen() {
           contentContainerStyle={styles.content}
           keyboardShouldPersistTaps="handled"
         >
-          <Text style={styles.title}>Freelanza</Text>
+          <Text style={styles.title}>Nar</Text>
           <Text style={styles.tagline}>Local gigs, local talent.</Text>
 
           <TextField
