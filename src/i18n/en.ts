@@ -173,6 +173,18 @@ const en: Record<TranslationKey, string> = {
 
   // --- push notifications (T14) ---
 
+  // --- public profile + ratings (T09) ---
+
+  // --- report + block (T12) ---
+
+  // --- account deletion (T13) ---
+
+  // --- gig fields, templates, filters (T10) ---
+
+  // --- my applications (T11) ---
+
+  // --- chat reliability (T15b) ---
+
 };
 
 export default en;

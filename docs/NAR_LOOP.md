@@ -172,7 +172,8 @@ Status: `[ ]` todo · `[~]` in progress · `[x]` done (SHA) · `[!]` blocked (re
   - Delete `reconcileFreelancerConversations` and the `ensureConversation` call and file.
   - Update the RLS insert policy on `conversations` only if it's now unused (keep it if harmless, and say which).
 
-- [~] **T08 Profile fields + edit profile** · needs: T03
+- [x] **T08 Profile fields + edit profile** · needs: T03 · bd62b7b
+  - skills: max 10 items, each 1–40 chars (fits T10's longest template name), no commas/NULLs — enforced by one CHECK regex over the items joined with U+001F. Grants: UPDATE only `full_name, district, bio, instagram, skills`; INSERT only `id, role, full_name, district` (closes a signup-time `deleted_at` write). Profile tab is now a `ProfileTab` stack (Profile → EditProfile). Verified on local Postgres: own edits OK; role/deleted_at/created_at writes denied; bad instagram/district/bio/skills → 23514.
   - Migration on `profiles`:
     - `district` text with a CHECK in: Beylikdüzü, Avcılar, Esenyurt, Büyükçekmece, Küçükçekmece, Başakşehir, Bahçelievler, Bakırköy, Beyoğlu, Kadıköy, Diğer
     - `bio` ≤ 500 characters
@@ -183,13 +184,13 @@ Status: `[ ]` todo · `[~]` in progress · `[x]` done (SHA) · `[!]` blocked (re
   - Add district to RoleSelection, plus an **Edit profile** screen reachable from Profile.
   - **No phone number anywhere.**
 
-- [ ] **T09 Public profile + visible ratings** · needs: T08
+- [~] **T09 Public profile + visible ratings** · needs: T08
   - Add a `PublicProfileScreen({ userId })`: name, role, district, bio, an Instagram link (`Linking.openURL`), rating, and the reviews list. Reuse the parts of `ProfileScreen`, including `Stars`.
   - Open it from: GigDetail interest rows (make them tappable), the chat header, and the business name on feed cards.
   - Show the rating inline ("★ 4.8 · 12") in the interest rows, on the feed card (business rating) and in the chat header, using the `profile_ratings` view.
   - Add a "Mesaj gönder" (send message) button that finds the conversation for (gig, freelancer) and navigates across tabs to `MessagesTab` → `ChatThread`.
 
-- [ ] **T10 Gig fields, categories, templates, filters** · needs: T08
+- [~] **T10 Gig fields, categories, templates, filters** · needs: T08
   - Migration on `gigs`:
     - A CHECK on `category` in `web_dev, ugc_content, social_media, photography, menu_design, video_reels, other`
     - `district` (same list as T08)
@@ -204,17 +205,17 @@ Status: `[ ]` todo · `[~]` in progress · `[x]` done (SHA) · `[!]` blocked (re
     - Label prices as suggestions.
   - Feed: category chips + a district filter, with the user's own district first. Cards show district, the on-site badge and the price.
 
-- [ ] **T11 My applications** · needs: T10
+- [~] **T11 My applications** · needs: T10
   - A segmented control on BrowseGigs: "Açık işler / Başvurularım" (open gigs / my applications). The applications view includes closed gigs I applied to (this needs a SELECT path: an RLS tweak or a `security_invoker` view joining `interests` → `gigs` for the caller; choose whichever is least permissive).
 
-- [ ] **T12 Report + block** · needs: T09
+- [~] **T12 Report + block** · needs: T09
   - Migration:
     - `reports` (`reporter_id`, `reported_user_id`, `message_id` nullable, `reason` ≤ 500, `created_at`): insert-own only, **no select for clients**.
     - `blocks` (`blocker_id`, `blocked_id`, unique pair, no self-block): select/insert/delete for your own rows.
     - Update `messages_ins_participant` to deny sending when either side has blocked the other.
   - UI: a "…" menu in the chat header and on the public profile with "Şikayet et" (report, with a reason picker) and "Engelle / Engeli kaldır" (block / unblock). Blocked conversations are hidden from the list.
 
-- [ ] **T13 Account deletion** · needs: T08, T12
+- [~] **T13 Account deletion** · needs: T08, T12
   - Edge Function `supabase/functions/delete-account` that verifies the caller's JWT and uses `service_role` from env. Steps: anonymize the profile (`full_name = 'Silinmiş kullanıcı'`, clear bio/instagram/skills, set `deleted_at`), close their open gigs, delete their push tokens (after T14, or guard it), then delete or ban the auth user so they can't log back in. **FKs must not break**, so check whether deleting the auth user is blocked by `profiles.id → auth.users`; if it is, ban instead, and explain.
   - UI: "Hesabımı sil" (delete my account) in Profile with a typed confirm (the user types "SİL").
   - Hide `deleted_at` users' gigs from the feed.
@@ -237,7 +238,7 @@ Status: `[ ]` todo · `[~]` in progress · `[x]` done (SHA) · `[!]` blocked (re
   - Add a `friendlyError(err)` in `src/lib/errors.ts` that maps common Supabase/Postgres codes (23505, 23514, 42501, network) to Turkish `t()` messages, and use it everywhere `error.message` is shown.
   - split (so feature agents running in parallel can use the helper from day one):
     - [x] **T15a** · 4a8378a · `src/lib/errors.ts` `friendlyError()` + `errors.*` keys (orchestrator)
-    - [ ] **T15b** · needs: T04, T05, T06, T07, T08 · everything else in T15: keyboard-controller chat, refetch on focus/AppState, dedupe loads, `ChatInput`, and apply `friendlyError` at every existing `error.message` call site
+    - [~] **T15b** · needs: T04, T05, T06, T07, T08 · everything else in T15: keyboard-controller chat, refetch on focus/AppState, dedupe loads, `ChatInput`, and apply `friendlyError` at every existing `error.message` call site
 
 ### P3: Premium motion and UX
 
@@ -327,6 +328,9 @@ Already known before the loop starts:
 - [ ] Authentication → Emails → SMTP Settings: set up **custom SMTP** (e.g. Resend or Brevo on your domain). The built-in sender only mails team addresses with a tiny hourly cap. Keep "Minimum interval between emails" at 60 s (matches the resend countdown), then raise "Rate limit for sending emails" under Authentication → Rate Limits.
 - [ ] No Site URL / redirect setup needed — the app never uses the email link.
 
+**T08**
+- [ ] Apply `20260925130100_profile_fields.sql` **before** installing a build with T08 — sign-up now sends `district`, so new sign-ups fail until the column exists. If the app says "column not found" afterwards, run `notify pgrst, 'reload schema';` in the SQL Editor.
+
 **T07**
 - [ ] Apply `20260925130000_conversation_trigger.sql` (it also backfills conversations for every existing interest).
 
@@ -349,6 +353,7 @@ Already known before the loop starts:
 - T05: sign in, turn on airplane mode, kill and reopen the app → "Profilini yükleyemedik" + "Tekrar dene"; airplane mode off, tap it → your tabs (not role selection); "Çıkış yap" there works even offline.
 - T06: enter your email → "Kod gönder" → a 6-digit code arrives → paste or type it, it submits by itself → your tabs (a new address lands on role selection); a wrong code shows red boxes + "Kod yanlış ya da süresi dolmuş"; "Kodu tekrar gönder" appears only after 60 s; "E-postanı değiştir" goes back.
 - T07: as a freelancer tap "İlgileniyorum" on a gig, open Mesajlar → the new chat is already there (pull to refresh once); as the business the same chat shows up in Mesajlar.
+- T08: Profil → "Profili düzenle": set ilçe, bio, `@handle` and "Reels, menü fotoğrafı, reels" → save → Profil shows the ilçe, @handle, bio and two skill chips at once; a handle like "ali veli" shows an inline error; a brand-new sign-up must pick an ilçe before the role cards work.
 
 ---
 
