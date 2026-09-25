@@ -13,31 +13,32 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import TextField from '../../components/TextField';
 import ErrorText from '../../components/ErrorText';
 import { useAuth } from '../../context/AuthContext';
+import { t, type TranslationKey } from '../../i18n';
 import { nameError } from '../../lib/validation';
 import { colors, fontSizes, radii, spacing } from '../../theme';
 import type { Role } from '../../types/models';
 
 interface RoleOption {
   role: Role;
-  title: string;
-  subtitle: string;
+  titleKey: TranslationKey;
+  subtitleKey: TranslationKey;
 }
 
 const ROLE_OPTIONS: RoleOption[] = [
   {
     role: 'business',
-    title: "I'm a Business Owner",
-    subtitle: 'Post gigs and find local talent',
+    titleKey: 'role.businessTitle',
+    subtitleKey: 'role.businessSubtitle',
   },
   {
     role: 'freelancer',
-    title: "I'm Looking for Work",
-    subtitle: 'Browse gigs and offer your skills',
+    titleKey: 'role.freelancerTitle',
+    subtitleKey: 'role.freelancerSubtitle',
   },
 ];
 
 function messageFrom(err: unknown): string {
-  return err instanceof Error ? err.message : 'Something went wrong. Please try again.';
+  return err instanceof Error ? err.message : t('common.genericError');
 }
 
 export default function RoleSelectionScreen() {
@@ -81,20 +82,18 @@ export default function RoleSelectionScreen() {
           contentContainerStyle={styles.content}
           keyboardShouldPersistTaps="handled"
         >
-          <Text style={styles.title}>Welcome to Nar</Text>
-          <Text style={styles.subtitle}>
-            Tell us who you are — you can&apos;t change this later in the beta.
-          </Text>
+          <Text style={styles.title}>{t('role.welcome')}</Text>
+          <Text style={styles.subtitle}>{t('role.subtitle')}</Text>
 
           <TextField
-            label="Full name"
+            label={t('role.fullNameLabel')}
             value={fullName}
-            onChangeText={(t) => {
-              setFullName(t);
+            onChangeText={(text) => {
+              setFullName(text);
               if (nameFieldError) setNameFieldError(null);
             }}
             error={nameFieldError}
-            placeholder="Your name"
+            placeholder={t('role.fullNamePlaceholder')}
             autoCapitalize="words"
           />
 
@@ -108,12 +107,12 @@ export default function RoleSelectionScreen() {
                 style={[styles.card, busy && pendingRole !== option.role && styles.cardDimmed]}
               >
                 <View style={styles.cardHeader}>
-                  <Text style={styles.cardTitle}>{option.title}</Text>
+                  <Text style={styles.cardTitle}>{t(option.titleKey)}</Text>
                   {pendingRole === option.role ? (
                     <ActivityIndicator size="small" color={colors.primary} />
                   ) : null}
                 </View>
-                <Text style={styles.cardSubtitle}>{option.subtitle}</Text>
+                <Text style={styles.cardSubtitle}>{t(option.subtitleKey)}</Text>
               </TouchableOpacity>
             ))}
           </View>

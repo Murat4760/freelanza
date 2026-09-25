@@ -1,3 +1,4 @@
+import { t, type TranslationKey } from '../i18n';
 import type { GigCategory } from '../types/models';
 
 export interface CategoryOption {
@@ -5,11 +6,21 @@ export interface CategoryOption {
   label: string;
 }
 
+// `label` is a getter so it's translated when read, not at import time.
+function option(value: GigCategory, labelKey: TranslationKey): CategoryOption {
+  return {
+    value,
+    get label() {
+      return t(labelKey);
+    },
+  };
+}
+
 export const CATEGORIES: CategoryOption[] = [
-  { value: 'web_dev', label: 'Web Development' },
-  { value: 'ugc_content', label: 'UGC / Content Creation' },
-  { value: 'social_media', label: 'Social Media Management' },
-  { value: 'other', label: 'Other' },
+  option('web_dev', 'category.webDev'),
+  option('ugc_content', 'category.ugcContent'),
+  option('social_media', 'category.socialMedia'),
+  option('other', 'category.other'),
 ];
 
 export function categoryLabel(value: GigCategory): string {

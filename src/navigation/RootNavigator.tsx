@@ -3,6 +3,7 @@ import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useAuth } from '../context/AuthContext';
+import { t } from '../i18n';
 import { colors } from '../theme';
 import type {
   AuthStackParamList,
@@ -35,7 +36,7 @@ function MessagesNavigator() {
       <MessagesStack.Screen
         name="ConversationsList"
         component={ConversationsListScreen}
-        options={{ title: 'Messages' }}
+        options={{ title: t('nav.messages') }}
       />
       <MessagesStack.Screen
         name="ChatThread"
@@ -45,7 +46,7 @@ function MessagesNavigator() {
       <MessagesStack.Screen
         name="ReviewForm"
         component={ReviewFormScreen}
-        options={{ title: 'Leave a Review', presentation: 'modal' }}
+        options={{ title: t('nav.leaveReview'), presentation: 'modal' }}
       />
     </MessagesStack.Navigator>
   );
@@ -57,7 +58,7 @@ function BusinessGigsNavigator() {
       <BusinessStack.Screen
         name="MyGigs"
         component={MyGigsScreen}
-        options={{ title: 'My Gigs' }}
+        options={{ title: t('nav.myGigs') }}
       />
       <BusinessStack.Screen
         name="GigDetail"
@@ -67,7 +68,7 @@ function BusinessGigsNavigator() {
       <BusinessStack.Screen
         name="PostGig"
         component={PostGigScreen}
-        options={{ title: 'Post a Gig', presentation: 'modal' }}
+        options={{ title: t('nav.postGig'), presentation: 'modal' }}
       />
     </BusinessStack.Navigator>
   );
@@ -104,7 +105,7 @@ export default function RootNavigator() {
           component={BusinessGigsNavigator}
           options={{
             headerShown: false,
-            title: 'My Gigs',
+            title: t('nav.myGigs'),
             tabBarIcon: ({ color, size }) => (
               <Ionicons name="briefcase-outline" color={color} size={size} />
             ),
@@ -115,7 +116,7 @@ export default function RootNavigator() {
           component={MessagesNavigator}
           options={{
             headerShown: false,
-            title: 'Messages',
+            title: t('nav.messages'),
             tabBarIcon: ({ color, size }) => (
               <Ionicons name="chatbubbles-outline" color={color} size={size} />
             ),
@@ -125,6 +126,7 @@ export default function RootNavigator() {
           name="Profile"
           component={ProfileScreen}
           options={{
+            title: t('nav.profile'),
             tabBarIcon: ({ color, size }) => (
               <Ionicons name="person-circle-outline" color={color} size={size} />
             ),
@@ -140,7 +142,7 @@ export default function RootNavigator() {
         name="BrowseGigs"
         component={BrowseGigsScreen}
         options={{
-          title: 'Browse Gigs',
+          title: t('nav.browseGigs'),
           tabBarIcon: ({ color, size }) => (
             <Ionicons name="search-outline" color={color} size={size} />
           ),
@@ -151,7 +153,7 @@ export default function RootNavigator() {
         component={MessagesNavigator}
         options={{
           headerShown: false,
-          title: 'Messages',
+          title: t('nav.messages'),
           tabBarIcon: ({ color, size }) => (
             <Ionicons name="chatbubbles-outline" color={color} size={size} />
           ),
@@ -161,6 +163,7 @@ export default function RootNavigator() {
         name="Profile"
         component={ProfileScreen}
         options={{
+          title: t('nav.profile'),
           tabBarIcon: ({ color, size }) => (
             <Ionicons name="person-circle-outline" color={color} size={size} />
           ),

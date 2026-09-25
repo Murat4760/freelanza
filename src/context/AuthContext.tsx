@@ -7,6 +7,7 @@ import React, {
   type ReactNode,
 } from 'react';
 import type { Session } from '@supabase/supabase-js';
+import { t } from '../i18n';
 import { supabase } from '../lib/supabase';
 import type { Profile, Role } from '../types/models';
 
@@ -105,7 +106,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const createProfile = useCallback(
     async (role: Role, fullName: string): Promise<string | null> => {
       const { data: userData, error: userError } = await supabase.auth.getUser();
-      if (userError || !userData.user) return 'Not signed in.';
+      if (userError || !userData.user) return t('auth.notSignedIn');
       const { data, error } = await supabase
         .from('profiles')
         .insert({ id: userData.user.id, role, full_name: fullName })

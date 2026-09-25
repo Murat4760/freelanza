@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Modal, Pressable, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 
+import { t } from '../i18n';
 import { CATEGORIES, categoryLabel } from '../lib/categories';
 import type { GigCategory } from '../types/models';
 import { colors, fontSizes, radii, spacing } from '../theme';
@@ -31,7 +32,7 @@ export default function CategoryPicker({ label, value, onChange, error }: Catego
         activeOpacity={0.8}
       >
         <Text style={value ? styles.value : styles.placeholder}>
-          {value ? categoryLabel(value) : 'Select a category'}
+          {value ? categoryLabel(value) : t('components.categoryPlaceholder')}
         </Text>
         <Ionicons name="chevron-down" size={18} color={colors.textMuted} />
       </TouchableOpacity>

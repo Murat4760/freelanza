@@ -12,13 +12,14 @@ import Button from '../../components/Button';
 import TextField from '../../components/TextField';
 import ErrorText from '../../components/ErrorText';
 import { useAuth } from '../../context/AuthContext';
+import { t } from '../../i18n';
 import { emailError, passwordError } from '../../lib/validation';
 import { colors, fontSizes, spacing } from '../../theme';
 
 type Mode = 'login' | 'signup';
 
 function messageFrom(err: unknown): string {
-  return err instanceof Error ? err.message : 'Something went wrong. Please try again.';
+  return err instanceof Error ? err.message : t('common.genericError');
 }
 
 export default function AuthScreen() {
@@ -60,7 +61,7 @@ export default function AuthScreen() {
           return;
         }
         if (result.needsEmailConfirm) {
-          setInfo('Account created. Check your email to confirm, then log in.');
+          setInfo(t('auth.signUpConfirmEmail'));
           setMode('login');
         }
         // With a session, RootNavigator's gate moves on by itself.
@@ -89,35 +90,35 @@ export default function AuthScreen() {
           keyboardShouldPersistTaps="handled"
         >
           <Text style={styles.title}>Nar</Text>
-          <Text style={styles.tagline}>Local gigs, local talent.</Text>
+          <Text style={styles.tagline}>{t('auth.tagline')}</Text>
 
           <TextField
-            label="Email"
+            label={t('auth.emailLabel')}
             value={email}
-            onChangeText={(t) => {
-              setEmail(t);
+            onChangeText={(text) => {
+              setEmail(text);
               if (emailFieldError) setEmailFieldError(null);
             }}
             error={emailFieldError}
-            placeholder="you@example.com"
+            placeholder={t('auth.emailPlaceholder')}
             autoCapitalize="none"
             keyboardType="email-address"
           />
           <TextField
-            label="Password"
+            label={t('auth.passwordLabel')}
             value={password}
-            onChangeText={(t) => {
-              setPassword(t);
+            onChangeText={(text) => {
+              setPassword(text);
               if (passwordFieldError) setPasswordFieldError(null);
             }}
             error={passwordFieldError}
-            placeholder="At least 6 characters"
+            placeholder={t('auth.passwordPlaceholder')}
             secureTextEntry
             autoCapitalize="none"
           />
 
           <Button
-            title={isLogin ? 'Log In' : 'Sign Up'}
+            title={isLogin ? t('auth.logIn') : t('auth.signUp')}
             onPress={handleSubmit}
             loading={submitting}
             disabled={submitting}
@@ -134,7 +135,7 @@ export default function AuthScreen() {
             style={styles.toggle}
           >
             <Text style={styles.toggleText}>
-              {isLogin ? 'New here? Create an account' : 'Already have an account? Log in'}
+              {isLogin ? t('auth.switchToSignUp') : t('auth.switchToLogIn')}
             </Text>
           </TouchableOpacity>
         </ScrollView>
