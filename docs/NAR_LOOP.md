@@ -116,11 +116,12 @@ Status: `[ ]` todo · `[~]` in progress · `[x]` done (SHA) · `[!]` blocked (re
 
 ### Foundation
 
-- [~] **T01 Update CLAUDE.md**
+- [x] **T01 Update CLAUDE.md** · 5837738
   - Replace the emulator section with: "Cloud container: no emulator. Verify with `tsc` + `expo export`. Murad tests on his phone with a dev build."
   - Add the Code rules from section 2 and the rename to Nar. Point to `docs/NAR_LOOP.md` as the work plan.
 
-- [~] **T02 Rename + EAS config** · needs: T01
+- [x] **T02 Rename + EAS config** · needs: T01 · ea99051
+  - note: `expo-splash-screen` was not installed, so T02 installed it (`EXPO_OFFLINE=1 npx expo install expo-splash-screen`) — the plugin can't resolve otherwise, and no dev client exists yet, so nothing needs rebuilding.
   - `app.json`: `name` = APP_NAME, `slug: "nar"`, `scheme: "nar"`, `android.package` = ANDROID_PACKAGE, `android.versionCode: 1`, and the `expo-splash-screen` plugin wired to `assets/splash-icon.png`.
   - `eas.json` with three profiles:
     - `development`: `developmentClient: true`, APK
@@ -129,13 +130,20 @@ Status: `[ ]` todo · `[~]` in progress · `[x]` done (SHA) · `[!]` blocked (re
   - Replace the "Freelanza" text in the UI.
   - Log in section 5 that `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_ANON_KEY` must be set as EAS env vars for all three environments.
 
-- [ ] **T03 i18n** · needs: T02
+- [x] **T03 i18n** · needs: T02 · (split)
   - Add `src/i18n/tr.ts` and `src/i18n/en.ts` (flat key → string), plus `src/i18n/index.ts` exporting `t(key, params?)`. Default to `tr`, with `en` only as a fallback when the device language isn't Turkish (`expo-localization` is installed in T04; until then, hardcode `tr`).
   - Move **every** existing user-facing string in all screens and components to keys, and write natural Turkish, not literal translation.
   - Add a date helper `formatDate` / `formatTime` using `tr-TR` and replace every `toLocale*` call.
+  - split (parallel mode — one agent per screen group, each owning one pre-made section of `tr.ts`/`en.ts`):
+    - [~] **T03a** i18n scaffold: `src/i18n/{index,tr,en}.ts`, `t()`, `formatDate`/`formatTime`, `common.*` keys (orchestrator)
+    - [~] **T03b** strings: auth + role screens, `AuthContext`, `RootNavigator`, `components/*`, `lib/validation.ts`, `lib/categories.ts`
+    - [~] **T03c** strings: `MyGigs`, `GigDetail`, `PostGig`, `BrowseGigs`
+    - [~] **T03d** strings: `ConversationsList`, `ChatThread`, `Profile`, `ReviewForm`
 
 - [ ] **T04 Install all native dependencies at once** · needs: T03
   - Run `npx expo install` for: `react-native-reanimated react-native-worklets react-native-gesture-handler expo-haptics expo-linear-gradient react-native-svg react-native-keyboard-controller expo-notifications expo-device expo-localization expo-font`
+  - Also `expo-dev-client` (added by the orchestrator: the `development` EAS profile has `developmentClient: true`, which needs it).
+  - note: `api.expo.dev` is blocked by the container proxy, so run Expo CLI with `EXPO_OFFLINE=1` (it falls back to `bundledNativeModules.json`, which is the SDK 54 source of truth anyway).
   - Bottom sheet: check that the current `@gorhom/bottom-sheet` supports Reanimated 4. If it does, install it. If not, note it here; T17 will build the sheet from Reanimated + Gesture Handler instead.
   - Toasts: same compatibility check for `sonner-native`. If it's incompatible, T16 builds a small toast component.
   - Add the required babel/app.json plugin config: the Reanimated/worklets plugin per its current docs, the `expo-notifications` plugin, and `GestureHandlerRootView` + `KeyboardProvider` in `App.tsx`. Wire `expo-localization` into `t()`.
@@ -297,9 +305,20 @@ Already known before the loop starts:
 - [ ] TÜRKPATENT search for "NAR" in classes 9, 35 and 42.
 - [ ] Put `EXPO_TOKEN` in the container environment if you want the loop to start builds.
 
+**T02**
+- [ ] Create the EAS project once on your machine: `npx eas-cli@latest login` then `npx eas-cli@latest init` (writes `extra.eas.projectId` + `owner` into `app.json` — commit that).
+- [ ] Set the Supabase env vars in EAS for **all three** environments (the app throws at startup without them, and `.env` is not uploaded):
+  ```
+  npx eas-cli@latest env:create --name EXPO_PUBLIC_SUPABASE_URL --value https://<ref>.supabase.co --environment development --environment preview --environment production --visibility plaintext
+  npx eas-cli@latest env:create --name EXPO_PUBLIC_SUPABASE_ANON_KEY --value <anon-key> --environment development --environment preview --environment production --visibility sensitive
+  ```
+
 ---
 
 ## 6. Phone test checklist (the loop appends one line per task)
+
+- T01: nothing to tap (docs only).
+- T02: after installing a build, the launcher label reads **Nar**, the splash is the pomegranate icon on warm paper (#F2ECD9), and the sign-in title says "Nar".
 
 ---
 
