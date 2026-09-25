@@ -3,6 +3,7 @@ import type { NavigatorScreenParams } from '@react-navigation/native';
 export type AuthStackParamList = {
   Auth: undefined;
   RoleSelection: undefined;
+  ProfileLoadError: undefined;
 };
 
 export type BusinessStackParamList = {

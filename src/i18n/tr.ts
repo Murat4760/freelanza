@@ -132,6 +132,7 @@ const tr = {
   'review.submit': 'Değerlendirmeyi gönder',
 
   // --- auth flow: profile retry + email code sign-in (T05, T06) ---
+  'profileLoad.title': 'Profilini yükleyemedik',
 
   // --- profile fields + edit profile (T08) ---
 

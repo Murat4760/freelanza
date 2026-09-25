@@ -133,6 +133,7 @@ const en: Record<TranslationKey, string> = {
   'review.submit': 'Submit review',
 
   // --- auth flow: profile retry + email code sign-in (T05, T06) ---
+  'profileLoad.title': "We couldn't load your profile",
 
   // --- profile fields + edit profile (T08) ---
 

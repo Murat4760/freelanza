@@ -14,6 +14,7 @@ import type {
 } from '../types/navigation';
 import LoadingView from '../components/LoadingView';
 import AuthScreen from '../screens/auth/AuthScreen';
+import ProfileLoadErrorScreen from '../screens/auth/ProfileLoadErrorScreen';
 import RoleSelectionScreen from '../screens/auth/RoleSelectionScreen';
 import MyGigsScreen from '../screens/business/MyGigsScreen';
 import GigDetailScreen from '../screens/business/GigDetailScreen';
@@ -75,7 +76,7 @@ function BusinessGigsNavigator() {
 }
 
 export default function RootNavigator() {
-  const { session, profile, initializing } = useAuth();
+  const { session, profile, initializing, profileLoading, profileError } = useAuth();
 
   if (initializing) return <LoadingView />;
 
@@ -83,6 +84,19 @@ export default function RootNavigator() {
     return (
       <AuthStack.Navigator screenOptions={{ headerShown: false }}>
         <AuthStack.Screen name="Auth" component={AuthScreen} />
+      </AuthStack.Navigator>
+    );
+  }
+
+  // Profile fetch after sign-in still running: don't flash RoleSelection.
+  if (!profile && profileLoading) return <LoadingView />;
+
+  // Signed in but the profile fetch failed (offline, server error): offer a
+  // retry, never RoleSelection — the row may well exist.
+  if (!profile && profileError) {
+    return (
+      <AuthStack.Navigator screenOptions={{ headerShown: false }}>
+        <AuthStack.Screen name="ProfileLoadError" component={ProfileLoadErrorScreen} />
       </AuthStack.Navigator>
     );
   }
