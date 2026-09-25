@@ -153,10 +153,12 @@ Status: `[ ]` todo · `[~]` in progress · `[x]` done (SHA) · `[!]` blocked (re
 
 ### P0: Launch blockers
 
-- [~] **T05 Fix fetchProfile error handling** · needs: T03
+- [x] **T05 Fix fetchProfile error handling** · needs: T03 · bbc6b84
+  - also: a `profileLoading` gate state (no RoleSelection flash while the profile loads after sign-in); a failed refetch keeps the already-loaded profile; `signOut` clears the local session even offline.
   - `fetchProfile` returns `{ profile, error }`. On error, `RootNavigator` shows a retry screen instead of RoleSelection.
 
-- [~] **T06 Auth per LOGIN_METHOD** · needs: T05
+- [x] **T06 Auth per LOGIN_METHOD** · needs: T05 · d1d3994
+  - `sendEmailCode` / `verifyEmailCode` in `AuthContext`; `OtpInput` (one hidden `TextInput`, 6 boxes, paste/autofill); wrong and expired codes share GoTrue's `otp_expired` so the app shows one message; same email re-entered within 60 s skips the resend; `AuthScreen` uses keyboard-controller's `KeyboardAvoidingView` (RN's doesn't resize under SDK 54 edge-to-edge).
   - `email_otp`:
     - `AuthScreen` has an email step → `signInWithOtp({ email, options: { shouldCreateUser: true } })` → a 6-digit code step → `verifyOtp({ email, token, type: 'email' })`.
     - Code input: 6 boxes, auto-advance, paste support, and a resend button with a 60 s countdown.
@@ -318,6 +320,13 @@ Already known before the loop starts:
 
 **Migrations (all tasks) — apply in filename order, never skip one.** Either paste each new file from `supabase/migrations/` into Supabase Dashboard → SQL Editor → New query → Run, or from your machine run `npx supabase link --project-ref pknvqspnqmxfoyfzkzzi` once, then `npx supabase db push`. After applying, run `./scripts/test-authz-v2.sh` (needs `.env`) and expect 0 failures.
 
+**T06 (email code sign-in) — Supabase Dashboard**
+- [ ] Authentication → Emails → Templates: in **both** "Magic Link" and "Confirm signup", put `{{ .Token }}` in the body (e.g. `Nar giriş kodun: {{ .Token }}`). New addresses get "Confirm signup", existing ones get "Magic Link".
+- [ ] Authentication → Sign In / Providers → Email: keep the provider enabled (the authz test scripts still use password login for the demo accounts). Email OTP Length = **6**, Email OTP Expiration = **600** s.
+- [ ] Same page: keep **Confirm email ON** — entering the code confirms the address and signs in, so it adds no step.
+- [ ] Authentication → Emails → SMTP Settings: set up **custom SMTP** (e.g. Resend or Brevo on your domain). The built-in sender only mails team addresses with a tiny hourly cap. Keep "Minimum interval between emails" at 60 s (matches the resend countdown), then raise "Rate limit for sending emails" under Authentication → Rate Limits.
+- [ ] No Site URL / redirect setup needed — the app never uses the email link.
+
 **T07**
 - [ ] Apply `20260925130000_conversation_trigger.sql` (it also backfills conversations for every existing interest).
 
@@ -337,6 +346,8 @@ Already known before the loop starts:
 - T02: after installing a build, the launcher label reads **Nar**, the splash is the pomegranate icon on warm paper (#F2ECD9), and the sign-in title says "Nar".
 - T03: the whole app is in Turkish: sign-in reads "Giriş yap", tabs read "İlanlarım / Mesajlar / Profil" (business) or "İlanlar / Mesajlar / Profil" (freelancer), and every date looks like "25 Eyl 2026" with 24-hour times in chat.
 - T04: the dev client opens the app normally (no red screen), and with the phone set to English the UI switches to English after relaunching.
+- T05: sign in, turn on airplane mode, kill and reopen the app → "Profilini yükleyemedik" + "Tekrar dene"; airplane mode off, tap it → your tabs (not role selection); "Çıkış yap" there works even offline.
+- T06: enter your email → "Kod gönder" → a 6-digit code arrives → paste or type it, it submits by itself → your tabs (a new address lands on role selection); a wrong code shows red boxes + "Kod yanlış ya da süresi dolmuş"; "Kodu tekrar gönder" appears only after 60 s; "E-postanı değiştir" goes back.
 - T07: as a freelancer tap "İlgileniyorum" on a gig, open Mesajlar → the new chat is already there (pull to refresh once); as the business the same chat shows up in Mesajlar.
 
 ---
