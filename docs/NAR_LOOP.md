@@ -140,7 +140,8 @@ Status: `[ ]` todo · `[~]` in progress · `[x]` done (SHA) · `[!]` blocked (re
     - [x] **T03c** · 2387e27 · strings: `MyGigs`, `GigDetail`, `PostGig`, `BrowseGigs`
     - [x] **T03d** · 5facd39 · strings: `ConversationsList`, `ChatThread`, `Profile`, `ReviewForm`
 
-- [~] **T04 Install all native dependencies at once** · needs: T03
+- [x] **T04 Install all native dependencies at once** · needs: T03 · 4ea18af
+  - result: all 12 packages at SDK 54 pins (reanimated ~4.1.1, worklets 0.5.1, gesture-handler ~2.28.0, keyboard-controller 1.18.5, svg 15.12.1, notifications ~0.32.17, …). `@gorhom/bottom-sheet` 5.2.14 installed (peer `react-native-reanimated >=4.0.0-`) → T17 uses it. `sonner-native` **not** installed: ≥0.25 needs `react-native-worklets >=0.6.1`, SDK 54 pins 0.5.1, and 0.23 predates Reanimated 4 → T16 builds a small toast. No `babel.config.js`: SDK 54's `babel-preset-expo` adds the worklets plugin automatically. `expo-doctor`: 16/18 pass; the 2 failures are network-only (`api.expo.dev` blocked in the container). `EXPO_TOKEN` unset → no dev-client build started.
   - Run `npx expo install` for: `react-native-reanimated react-native-worklets react-native-gesture-handler expo-haptics expo-linear-gradient react-native-svg react-native-keyboard-controller expo-notifications expo-device expo-localization expo-font`
   - Also `expo-dev-client` (added by the orchestrator: the `development` EAS profile has `developmentClient: true`, which needs it).
   - note: `api.expo.dev` is blocked by the container proxy, so run Expo CLI with `EXPO_OFFLINE=1` (it falls back to `bundledNativeModules.json`, which is the SDK 54 source of truth anyway).
@@ -237,11 +238,14 @@ Status: `[ ]` todo · `[~]` in progress · `[x]` done (SHA) · `[!]` blocked (re
 
 ### P3: Premium motion and UX
 
-- [ ] **T16 Motion foundation** · needs: T04
+- [x] **T16 Motion foundation** · needs: T04 · (split)
   - `src/motion.ts` (springs, durations)
   - `src/lib/haptics.ts` (`tap`, `select`, `success`, `warning`, `heavy`; haptics stay on under reduce motion, only visual motion is reduced)
   - `src/components/Seeds.tsx` (burst / bounce / confetti modes, driven by props)
   - The toast system (sonner-native or custom per T04): slides in from the top with a spring. Replace transient `ErrorText` uses with it; keep field validation inline.
+  - split (the ErrorText sweep touches every screen, so it waits until the P0 screen work has merged):
+    - [~] **T16a** · needs: T04 · `motion.ts`, `haptics.ts`, `Seeds`, custom toast + host in `App.tsx`
+    - [ ] **T16b** · needs: T15b, T16a · replace transient `ErrorText` uses with toasts
 
 - [ ] **T17 Gig detail bottom sheet** · needs: T10, T16
   - Tapping a feed card opens a sheet at 60% that can be dragged to 92%, with the backdrop fading to 40%. It shows the full description, district, on-site badge, price, and the business with its rating.
@@ -308,6 +312,9 @@ Already known before the loop starts:
 - [ ] TÜRKPATENT search for "NAR" in classes 9, 35 and 42.
 - [ ] Put `EXPO_TOKEN` in the container environment if you want the loop to start builds.
 
+**T04**
+- [ ] Build and install the dev client once (it contains every native package the remaining tasks need): on your machine run `npx eas-cli@latest build --profile development -p android`, install the APK from the link on your phone, then run `npx expo start --dev-client` and scan the QR code. Rebuild only if a later task says so.
+
 **T02**
 - [ ] Create the EAS project once on your machine: `npx eas-cli@latest login` then `npx eas-cli@latest init` (writes `extra.eas.projectId` + `owner` into `app.json` — commit that).
 - [ ] Set the Supabase env vars in EAS for **all three** environments (the app throws at startup without them, and `.env` is not uploaded):
@@ -323,6 +330,7 @@ Already known before the loop starts:
 - T01: nothing to tap (docs only).
 - T02: after installing a build, the launcher label reads **Nar**, the splash is the pomegranate icon on warm paper (#F2ECD9), and the sign-in title says "Nar".
 - T03: the whole app is in Turkish: sign-in reads "Giriş yap", tabs read "İlanlarım / Mesajlar / Profil" (business) or "İlanlar / Mesajlar / Profil" (freelancer), and every date looks like "25 Eyl 2026" with 24-hour times in chat.
+- T04: the dev client opens the app normally (no red screen), and with the phone set to English the UI switches to English after relaunching.
 
 ---
 

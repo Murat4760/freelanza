@@ -143,6 +143,8 @@ const en: Record<TranslationKey, string> = {
   'errors.network': 'You seem to be offline. Check your connection and try again.',
   'errors.rateLimited': 'Too many attempts. Wait a bit and try again.',
 
+  // --- motion + toast (T16a) ---
+
 };
 
 export default en;

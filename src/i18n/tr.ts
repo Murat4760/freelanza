@@ -142,6 +142,8 @@ const tr = {
   'errors.network': 'İnternet bağlantın yok gibi. Bağlantını kontrol edip tekrar dene.',
   'errors.rateLimited': 'Çok fazla deneme yaptın. Biraz bekleyip tekrar dene.',
 
+  // --- motion + toast (T16a) ---
+
 };
 
 export default tr;
