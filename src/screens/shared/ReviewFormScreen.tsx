@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useAuth } from '../../context/AuthContext';
+import { t } from '../../i18n';
 import { supabase } from '../../lib/supabase';
 import { colors, fontSizes, spacing } from '../../theme';
 import type { MessagesStackParamList } from '../../types/navigation';
@@ -22,7 +23,9 @@ function StarPicker({ value, onChange }: { value: number; onChange: (n: number) 
         <Pressable
           key={n}
           accessibilityRole="button"
-          accessibilityLabel={`${n} star${n === 1 ? '' : 's'}`}
+          accessibilityLabel={t(n === 1 ? 'review.starLabel.one' : 'review.starLabel.other', {
+            count: n,
+          })}
           onPress={() => onChange(n)}
           hitSlop={8}
         >
@@ -78,26 +81,23 @@ export default function ReviewFormScreen({ route, navigation }: Props) {
 
   return (
     <View style={styles.screen}>
-      <Text style={styles.title}>Rate {revieweeName}</Text>
-      <Text style={styles.subtitle}>
-        This review is honor-system — both sides confirmed the job is done, but it isn't verified
-        by payment or escrow.
-      </Text>
+      <Text style={styles.title}>{t('review.title', { name: revieweeName })}</Text>
+      <Text style={styles.subtitle}>{t('review.subtitle')}</Text>
 
       <StarPicker value={rating} onChange={setRating} />
 
       <TextField
-        label="Comment (optional)"
+        label={t('review.commentLabel')}
         value={comment}
         onChangeText={setComment}
-        placeholder="How did it go?"
+        placeholder={t('review.commentPlaceholder')}
         multiline
       />
 
       <ErrorText message={error} />
 
       <Button
-        title="Submit review"
+        title={t('review.submit')}
         loading={submitting}
         disabled={rating < 1 || submitting}
         onPress={() => void handleSubmit()}

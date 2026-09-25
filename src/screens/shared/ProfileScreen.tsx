@@ -3,6 +3,7 @@ import { FlatList, StyleSheet, Text, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useAuth } from '../../context/AuthContext';
 import { useFocusEffect } from '@react-navigation/native';
+import { formatDate, t } from '../../i18n';
 import { supabase } from '../../lib/supabase';
 import { colors, fontSizes, radii, spacing } from '../../theme';
 import type { ProfileRating, ReviewRow } from '../../types/models';
@@ -10,10 +11,6 @@ import Badge from '../../components/Badge';
 import Button from '../../components/Button';
 import EmptyState from '../../components/EmptyState';
 import ErrorText from '../../components/ErrorText';
-
-function formatDate(iso: string): string {
-  return new Date(iso).toLocaleDateString();
-}
 
 function Stars({ rating, size = 14 }: { rating: number; size?: number }) {
   return (
@@ -34,7 +31,9 @@ function ReviewItem({ review }: { review: ReviewRow }) {
   return (
     <View style={styles.reviewCard}>
       <View style={styles.reviewHeader}>
-        <Text style={styles.reviewerName}>{review.profiles?.full_name ?? 'Someone'}</Text>
+        <Text style={styles.reviewerName}>
+          {review.profiles?.full_name ?? t('profile.someone')}
+        </Text>
         <Text style={styles.muted}>{formatDate(review.created_at)}</Text>
       </View>
       <Stars rating={review.rating} />
@@ -129,26 +128,35 @@ export default function ProfileScreen() {
             </View>
             <Text style={styles.name}>{profile.full_name}</Text>
             <Badge
-              label={profile.role === 'business' ? 'Business Owner' : 'Freelancer'}
+              label={t(
+                profile.role === 'business' ? 'profile.roleBusiness' : 'profile.roleFreelancer'
+              )}
               tone="neutral"
             />
             {rating && rating.review_count > 0 ? (
               <View style={styles.ratingRow}>
                 <Stars rating={rating.average_rating ?? 0} size={18} />
                 <Text style={styles.ratingText}>
-                  {(rating.average_rating ?? 0).toFixed(1)} ({rating.review_count} review
-                  {rating.review_count === 1 ? '' : 's'})
+                  {t(
+                    rating.review_count === 1
+                      ? 'profile.ratingSummary.one'
+                      : 'profile.ratingSummary.other',
+                    {
+                      rating: (rating.average_rating ?? 0).toFixed(1),
+                      count: rating.review_count,
+                    }
+                  )}
                 </Text>
               </View>
             ) : (
-              <Text style={styles.noRatingText}>No reviews yet</Text>
+              <Text style={styles.noRatingText}>{t('profile.noReviews')}</Text>
             )}
           </View>
 
           <ErrorText message={error} />
 
           <Button
-            title="Log Out"
+            title={t('profile.logOut')}
             variant="danger"
             loading={signingOut}
             onPress={() => {
@@ -157,14 +165,16 @@ export default function ProfileScreen() {
             style={styles.logout}
           />
 
-          {reviews.length > 0 ? <Text style={styles.sectionHeader}>Reviews received</Text> : null}
+          {reviews.length > 0 ? (
+            <Text style={styles.sectionHeader}>{t('profile.reviewsReceived')}</Text>
+          ) : null}
         </>
       }
       ListEmptyComponent={
         <View style={styles.emptyWrap}>
           <EmptyState
-            title="No reviews yet"
-            message="Reviews show up here once a job is marked complete by both sides."
+            title={t('profile.noReviews')}
+            message={t('profile.emptyMessage')}
           />
         </View>
       }

@@ -93,6 +93,44 @@ const en: Record<TranslationKey, string> = {
   'feed.emptyMessage': 'Pull to refresh, or check back later.',
 
   // --- shared (conversations, chat, profile, review) ---
+  'conversations.noMessagesPreview': 'No messages yet — say hello.',
+  'conversations.unknownName': 'Unknown',
+  'conversations.emptyTitle': 'No conversations yet',
+  'conversations.emptyBusiness':
+    'Once a freelancer expresses interest in your gig, you can message them here.',
+  'conversations.emptyFreelancer':
+    'Tap "I\'m Interested" on a gig to start a conversation with the business.',
+  'chat.confirmFailedTitle': 'Could not confirm',
+  'chat.completedReviewed': "Job marked complete. You've left a review for {name}.",
+  'chat.completedBoth': 'Job marked complete by both sides.',
+  'chat.reviewButton': 'Review {name}',
+  'chat.waitingForOther': "You've confirmed the job is complete. Waiting for {name}.",
+  'chat.isJobDone': 'Is this job done?',
+  'chat.markComplete': 'Mark complete',
+  'chat.emptyThread': 'No messages yet — say hello to {name}.',
+  'chat.messageLabel': 'Message',
+  'chat.messagePlaceholder': 'Message...',
+  'chat.confirmTitle': 'Mark this job complete?',
+  'chat.confirmBody':
+    "Confirm only once the work is actually done. Once both sides confirm, you'll be able to leave a review.",
+  'chat.confirm': 'Confirm',
+  'profile.someone': 'Someone',
+  'profile.roleBusiness': 'Business Owner',
+  'profile.roleFreelancer': 'Freelancer',
+  'profile.ratingSummary.one': '{rating} ({count} review)',
+  'profile.ratingSummary.other': '{rating} ({count} reviews)',
+  'profile.noReviews': 'No reviews yet',
+  'profile.logOut': 'Log Out',
+  'profile.reviewsReceived': 'Reviews received',
+  'profile.emptyMessage': 'Reviews show up here once a job is marked complete by both sides.',
+  'review.starLabel.one': '{count} star',
+  'review.starLabel.other': '{count} stars',
+  'review.title': 'Rate {name}',
+  'review.subtitle':
+    "This review is honor-system — both sides confirmed the job is done, but it isn't verified by payment or escrow.",
+  'review.commentLabel': 'Comment (optional)',
+  'review.commentPlaceholder': 'How did it go?',
+  'review.submit': 'Submit review',
 
 };
 

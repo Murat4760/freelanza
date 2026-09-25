@@ -14,6 +14,7 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useFocusEffect } from '@react-navigation/native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useAuth } from '../../context/AuthContext';
+import { formatTime, t } from '../../i18n';
 import { supabase } from '../../lib/supabase';
 import { colors, fontSizes, radii, spacing } from '../../theme';
 import type { JobCompletion, Message } from '../../types/models';
@@ -24,10 +25,6 @@ import LoadingView from '../../components/LoadingView';
 import TextField from '../../components/TextField';
 
 type Props = NativeStackScreenProps<MessagesStackParamList, 'ChatThread'>;
-
-function formatTime(iso: string): string {
-  return new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-}
 
 function Bubble({ message, mine }: { message: Message; mine: boolean }) {
   return (
@@ -164,7 +161,7 @@ export default function ChatThreadScreen({ route, navigation }: Props) {
       p_conversation_id: conversationId,
     });
     if (rpcError) {
-      Alert.alert('Could not confirm', rpcError.message);
+      Alert.alert(t('chat.confirmFailedTitle'), rpcError.message);
     } else {
       setCompletion(data as unknown as JobCompletion);
     }
@@ -196,15 +193,15 @@ export default function ChatThreadScreen({ route, navigation }: Props) {
         {bothConfirmed ? (
           alreadyReviewed ? (
             <Text style={styles.completionText}>
-              Job marked complete. You've left a review for {otherPartyName}.
+              {t('chat.completedReviewed', { name: otherPartyName })}
             </Text>
           ) : (
             <View style={styles.completionRow}>
               <Text style={[styles.completionText, styles.completionRowText]}>
-                Job marked complete by both sides.
+                {t('chat.completedBoth')}
               </Text>
               <Button
-                title={`Review ${otherPartyName}`}
+                title={t('chat.reviewButton', { name: otherPartyName })}
                 variant="secondary"
                 onPress={() =>
                   navigation.navigate('ReviewForm', {
@@ -219,13 +216,15 @@ export default function ChatThreadScreen({ route, navigation }: Props) {
           )
         ) : myConfirmed ? (
           <Text style={styles.completionText}>
-            You've confirmed the job is complete. Waiting for {otherPartyName}.
+            {t('chat.waitingForOther', { name: otherPartyName })}
           </Text>
         ) : (
           <View style={styles.completionRow}>
-            <Text style={[styles.completionText, styles.completionRowText]}>Is this job done?</Text>
+            <Text style={[styles.completionText, styles.completionRowText]}>
+              {t('chat.isJobDone')}
+            </Text>
             <Button
-              title="Mark complete"
+              title={t('chat.markComplete')}
               variant="secondary"
               loading={confirming}
               disabled={confirming}
@@ -247,7 +246,7 @@ export default function ChatThreadScreen({ route, navigation }: Props) {
         ListEmptyComponent={
           <View style={styles.emptyWrap}>
             <Text style={styles.emptyText}>
-              No messages yet — say hello to {otherPartyName}.
+              {t('chat.emptyThread', { name: otherPartyName })}
             </Text>
           </View>
         }
@@ -257,10 +256,10 @@ export default function ChatThreadScreen({ route, navigation }: Props) {
         <View style={styles.inputWrap}>
           <TextField
             label=""
-            accessibilityLabel="Message"
+            accessibilityLabel={t('chat.messageLabel')}
             value={input}
             onChangeText={setInput}
-            placeholder="Message..."
+            placeholder={t('chat.messagePlaceholder')}
             multiline
           />
         </View>
@@ -289,20 +288,17 @@ export default function ChatThreadScreen({ route, navigation }: Props) {
           onPress={() => setConfirmModalVisible(false)}
         >
           <Pressable style={styles.modalCard} onPress={() => {}}>
-            <Text style={styles.modalTitle}>Mark this job complete?</Text>
-            <Text style={styles.modalBody}>
-              Confirm only once the work is actually done. Once both sides confirm, you'll be
-              able to leave a review.
-            </Text>
+            <Text style={styles.modalTitle}>{t('chat.confirmTitle')}</Text>
+            <Text style={styles.modalBody}>{t('chat.confirmBody')}</Text>
             <View style={styles.modalActions}>
               <Button
-                title="Cancel"
+                title={t('common.cancel')}
                 variant="secondary"
                 onPress={() => setConfirmModalVisible(false)}
                 style={styles.modalButton}
               />
               <Button
-                title="Confirm"
+                title={t('chat.confirm')}
                 onPress={handleConfirmModalConfirm}
                 style={styles.modalButton}
               />

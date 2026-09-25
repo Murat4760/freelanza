@@ -3,6 +3,7 @@ import { FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'rea
 import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useAuth } from '../../context/AuthContext';
+import { formatDate, formatTime, t } from '../../i18n';
 import { ensureConversation } from '../../lib/conversations';
 import { supabase } from '../../lib/supabase';
 import { colors, fontSizes, radii, spacing } from '../../theme';
@@ -14,12 +15,9 @@ import LoadingView from '../../components/LoadingView';
 
 type Props = NativeStackScreenProps<MessagesStackParamList, 'ConversationsList'>;
 
-function formatTime(iso: string): string {
-  const date = new Date(iso);
-  const isToday = date.toDateString() === new Date().toDateString();
-  return isToday
-    ? date.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
-    : date.toLocaleDateString();
+function formatTimestamp(iso: string): string {
+  const isToday = new Date(iso).toDateString() === new Date().toDateString();
+  return isToday ? formatTime(iso) : formatDate(iso);
 }
 
 function ConversationRow({
@@ -43,7 +41,7 @@ function ConversationRow({
             {item.other_party_name}
           </Text>
           {item.last_message_at ? (
-            <Text style={styles.time}>{formatTime(item.last_message_at)}</Text>
+            <Text style={styles.time}>{formatTimestamp(item.last_message_at)}</Text>
           ) : null}
         </View>
         <Text style={styles.gigTitle} numberOfLines={1}>
@@ -53,7 +51,7 @@ function ConversationRow({
           style={[styles.preview, item.unread_count > 0 && styles.previewUnread]}
           numberOfLines={1}
         >
-          {item.last_message ?? 'No messages yet — say hello.'}
+          {item.last_message ?? t('conversations.noMessagesPreview')}
         </Text>
       </View>
       {item.unread_count > 0 ? (
@@ -142,7 +140,7 @@ export default function ConversationsListScreen({ navigation }: Props) {
           return {
             ...s,
             other_party_id: otherId,
-            other_party_name: names.get(otherId) ?? 'Unknown',
+            other_party_name: names.get(otherId) ?? t('conversations.unknownName'),
           };
         })
       );
@@ -205,11 +203,11 @@ export default function ConversationsListScreen({ navigation }: Props) {
         ListEmptyComponent={
           <View style={styles.emptyWrap}>
             <EmptyState
-              title="No conversations yet"
+              title={t('conversations.emptyTitle')}
               message={
                 profile.role === 'business'
-                  ? 'Once a freelancer expresses interest in your gig, you can message them here.'
-                  : "Tap \"I'm Interested\" on a gig to start a conversation with the business."
+                  ? t('conversations.emptyBusiness')
+                  : t('conversations.emptyFreelancer')
               }
             />
           </View>

@@ -92,6 +92,44 @@ const tr = {
   'feed.emptyMessage': 'Yenilemek için aşağı çek ya da sonra tekrar bak.',
 
   // --- shared (conversations, chat, profile, review) ---
+  'conversations.noMessagesPreview': 'Henüz mesaj yok, bir merhaba de.',
+  'conversations.unknownName': 'Bilinmeyen kullanıcı',
+  'conversations.emptyTitle': 'Henüz sohbet yok',
+  'conversations.emptyBusiness': 'Bir freelancer ilanınla ilgilendiğinde ona buradan yazabilirsin.',
+  'conversations.emptyFreelancer':
+    'İşletmeyle konuşmaya başlamak için bir ilandaki "İlgileniyorum" butonuna dokun.',
+  'chat.confirmFailedTitle': 'Onaylanamadı',
+  'chat.completedReviewed': 'İş tamamlandı. {name} için değerlendirmeni yaptın.',
+  'chat.completedBoth': 'İki taraf da işin bittiğini onayladı.',
+  'chat.reviewButton': 'Değerlendir',
+  'chat.waitingForOther': 'İşin bittiğini onayladın. {name} onaylayınca tamamdır.',
+  'chat.isJobDone': 'İş bitti mi?',
+  'chat.markComplete': 'İş tamamlandı',
+  'chat.emptyThread': 'Henüz mesaj yok. {name} ile sohbete bir merhabayla başla.',
+  'chat.messageLabel': 'Mesaj',
+  'chat.messagePlaceholder': 'Mesaj yaz...',
+  'chat.confirmTitle': 'İş tamamlandı olarak işaretlensin mi?',
+  'chat.confirmBody':
+    'Yalnızca iş gerçekten bittiyse onayla. İki taraf da onaylayınca değerlendirme bırakabilirsin.',
+  'chat.confirm': 'Onayla',
+  'profile.someone': 'Bir kullanıcı',
+  'profile.roleBusiness': 'İşletme sahibi',
+  'profile.roleFreelancer': 'Freelancer',
+  'profile.ratingSummary.one': '{rating} ({count} değerlendirme)',
+  'profile.ratingSummary.other': '{rating} ({count} değerlendirme)',
+  'profile.noReviews': 'Henüz değerlendirme yok',
+  'profile.logOut': 'Çıkış yap',
+  'profile.reviewsReceived': 'Aldığın değerlendirmeler',
+  'profile.emptyMessage':
+    'İki taraf da bir işin bittiğini onayladığında değerlendirmeler burada görünür.',
+  'review.starLabel.one': '{count} yıldız',
+  'review.starLabel.other': '{count} yıldız',
+  'review.title': '{name} ile çalışmak nasıldı?',
+  'review.subtitle':
+    'Bu değerlendirme güvene dayalı. İki taraf da işin bittiğini onayladı ama bu, ödeme ya da emanet sistemiyle doğrulanmıyor.',
+  'review.commentLabel': 'Yorum (isteğe bağlı)',
+  'review.commentPlaceholder': 'Birkaç kelimeyle anlat...',
+  'review.submit': 'Değerlendirmeyi gönder',
 
 };
 
