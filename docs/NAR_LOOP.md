@@ -221,7 +221,8 @@ Status: `[ ]` todo · `[~]` in progress · `[x]` done (SHA) · `[!]` blocked (re
   - Hide `deleted_at` users' gigs from the feed.
   - Section 5: the deploy command, plus the need for a web deletion page URL on the Play listing.
 
-- [~] **T14 Push notifications** · needs: T04, T07
+- [x] **T14 Push notifications** · needs: T04, T07 · 5c7595f
+  - token ownership moves between accounts on the same phone through a `SECURITY DEFINER` `register_push_token()` RPC (a plain upsert can't see the previous owner's row under RLS, so the token would stay stuck on the old account); tokens are never readable by others; the DB checks the Expo token format. Permission: one short rationale `Alert`, then the OS dialog, once per device, after the first successful interest / gig post / message. Foreground: banner for everything except messages of the chat already open. Trigger mechanism: **Supabase Database Webhooks** (dashboard) → Edge Function `notify` with an `x-webhook-secret` header — no secrets in SQL. Edge Function tested under Node with mocks (no `deno` in the container).
   - Migration: `push_tokens` (`user_id`, `token` unique, `platform`, `updated_at`) with RLS for your own rows.
   - Client: ask for permission after the first successful action (not at launch), register the Expo push token, and upsert it. Tapping a notification deep-links into the chat or gig.
   - Edge Function `notify`: triggered on `interests` INSERT (→ the business: "X işine başvurdu", X applied to your gig) and on `messages` INSERT (→ the recipient, with a preview). Skip the send if the recipient is blocked or deleted. Uses the Expo Push API.
@@ -278,13 +279,13 @@ Status: `[ ]` todo · `[~]` in progress · `[x]` done (SHA) · `[!]` blocked (re
   - Replace the Mark-complete modal with a press-and-hold button: the fill sweeps across in 1.2 s, releasing early springs it back, `select` haptics fire at 33% and 66%, and `success` fires at the end.
   - When both sides have confirmed, play a one-time seed confetti (~24 seeds, gravity, 1.2 s), then slide in the "Review X" button.
 
-- [ ] **T23 Star rating input** · needs: T16
+- [~] **T23 Star rating input** · needs: T16
   - Tapped stars pop in sequence (1 → 1.3 → 1, 40 ms stagger), and dragging across the stars sets the value, with a `select` haptic on each change.
 
 - [ ] **T24 Animated tab bar** · needs: T21
   - A custom `tabBar`: a sliding pill indicator (spring), an icon bounce on the active tab, and a rolling-digit unread badge on the Messages tab.
 
-- [ ] **T25 Role selection doors** · needs: T16
+- [~] **T25 Role selection doors** · needs: T16
   - Press scales the card to 0.97. Once selected, the card grows slightly with a primary border and the other fades to 50%. The Continue button slides up after a choice is made.
 
 - [ ] **T26 Pomegranate pull-to-refresh (feed only)** · needs: T16
@@ -332,6 +333,16 @@ Already known before the loop starts:
 **T08**
 - [ ] Apply `20260925130100_profile_fields.sql` **before** installing a build with T08 — sign-up now sends `district`, so new sign-ups fail until the column exists. If the app says "column not found" afterwards, run `notify pgrst, 'reload schema';` in the SQL Editor.
 
+**T14 (push notifications)**
+- [ ] Apply `20260925130200_push_tokens.sql`.
+- [ ] `npx supabase secrets set NOTIFY_WEBHOOK_SECRET=$(openssl rand -hex 32)` — keep the value for the webhooks below. (Optional: also set `EXPO_ACCESS_TOKEN` if you turn on Expo's enhanced push security.)
+- [ ] `npx supabase functions deploy notify --no-verify-jwt`
+- [ ] Dashboard → Database → Webhooks (click "Enable webhooks" if asked) → Create twice: `notify_interests` (table `interests`) and `notify_messages` (table `messages`); event **Insert**, type **Supabase Edge Functions**, function `notify`, POST, timeout 5000 ms, HTTP header `x-webhook-secret: <the value above>`. Don't add the service-key auth header.
+- [ ] `npx eas-cli@latest init` (writes `extra.eas.projectId` into `app.json` — commit it). Without a projectId the app silently skips push registration.
+- [ ] Firebase console → new project → add Android app `com.muradguluzade.nar` → download `google-services.json` to the repo root and add `"googleServicesFile": "./google-services.json"` under `expo.android` in `app.json`. Its API key is a public client identifier (Expo documents committing it); restrict that key to the Android app in Google Cloud Console. If you'd rather keep it out of git, it needs an EAS file env var + a small `app.config.js` — ask for that.
+- [ ] Firebase → Project settings → Service accounts → Generate new private key → `npx eas-cli@latest credentials` → Android → Google Service Account → **FCM V1** → upload that JSON. (This one **is** a secret — never commit it.)
+- [ ] Rebuild the dev client after adding `googleServicesFile` (native change): `npx eas-cli@latest build --profile development -p android`.
+
 **T07**
 - [ ] Apply `20260925130000_conversation_trigger.sql` (it also backfills conversations for every existing interest).
 
@@ -355,6 +366,7 @@ Already known before the loop starts:
 - T06: enter your email → "Kod gönder" → a 6-digit code arrives → paste or type it, it submits by itself → your tabs (a new address lands on role selection); a wrong code shows red boxes + "Kod yanlış ya da süresi dolmuş"; "Kodu tekrar gönder" appears only after 60 s; "E-postanı değiştir" goes back.
 - T07: as a freelancer tap "İlgileniyorum" on a gig, open Mesajlar → the new chat is already there (pull to refresh once); as the business the same chat shows up in Mesajlar.
 - T08: Profil → "Profili düzenle": set ilçe, bio, `@handle` and "Reels, menü fotoğrafı, reels" → save → Profil shows the ilçe, @handle, bio and two skill chips at once; a handle like "ali veli" shows an inline error; a brand-new sign-up must pick an ilçe before the role cards work.
+- T14: phone A (freelancer) taps "İlgileniyorum" → allow notifications → close the app; phone B (business) gets "Yeni başvuru" and tapping it opens that gig; B sends a message → A gets a banner with B's name, tapping opens the chat; with that chat already open on A, no banner.
 - T16a: nothing visible on its own — see T16b (error toasts slide in from the top, tap or swipe up to close) and T18 (seed burst).
 
 ---
