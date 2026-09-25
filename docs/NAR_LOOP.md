@@ -135,12 +135,12 @@ Status: `[ ]` todo · `[~]` in progress · `[x]` done (SHA) · `[!]` blocked (re
   - Move **every** existing user-facing string in all screens and components to keys, and write natural Turkish, not literal translation.
   - Add a date helper `formatDate` / `formatTime` using `tr-TR` and replace every `toLocale*` call.
   - split (parallel mode — one agent per screen group, each owning one pre-made section of `tr.ts`/`en.ts`):
-    - [~] **T03a** i18n scaffold: `src/i18n/{index,tr,en}.ts`, `t()`, `formatDate`/`formatTime`, `common.*` keys (orchestrator)
-    - [~] **T03b** strings: auth + role screens, `AuthContext`, `RootNavigator`, `components/*`, `lib/validation.ts`, `lib/categories.ts`
-    - [~] **T03c** strings: `MyGigs`, `GigDetail`, `PostGig`, `BrowseGigs`
-    - [~] **T03d** strings: `ConversationsList`, `ChatThread`, `Profile`, `ReviewForm`
+    - [x] **T03a** · 1cf5af1 · i18n scaffold: `src/i18n/{index,tr,en}.ts`, `t()`, `formatDate`/`formatTime`, `common.*` keys (orchestrator)
+    - [x] **T03b** · fca21c0 · strings: auth + role screens, `AuthContext`, `RootNavigator`, `components/*`, `lib/validation.ts`, `lib/categories.ts`
+    - [x] **T03c** · 2387e27 · strings: `MyGigs`, `GigDetail`, `PostGig`, `BrowseGigs`
+    - [x] **T03d** · 5facd39 · strings: `ConversationsList`, `ChatThread`, `Profile`, `ReviewForm`
 
-- [ ] **T04 Install all native dependencies at once** · needs: T03
+- [~] **T04 Install all native dependencies at once** · needs: T03
   - Run `npx expo install` for: `react-native-reanimated react-native-worklets react-native-gesture-handler expo-haptics expo-linear-gradient react-native-svg react-native-keyboard-controller expo-notifications expo-device expo-localization expo-font`
   - Also `expo-dev-client` (added by the orchestrator: the `development` EAS profile has `developmentClient: true`, which needs it).
   - note: `api.expo.dev` is blocked by the container proxy, so run Expo CLI with `EXPO_OFFLINE=1` (it falls back to `bundledNativeModules.json`, which is the SDK 54 source of truth anyway).
@@ -152,10 +152,10 @@ Status: `[ ]` todo · `[~]` in progress · `[x]` done (SHA) · `[!]` blocked (re
 
 ### P0: Launch blockers
 
-- [ ] **T05 Fix fetchProfile error handling** · needs: T03
+- [~] **T05 Fix fetchProfile error handling** · needs: T03
   - `fetchProfile` returns `{ profile, error }`. On error, `RootNavigator` shows a retry screen instead of RoleSelection.
 
-- [ ] **T06 Auth per LOGIN_METHOD** · needs: T05
+- [~] **T06 Auth per LOGIN_METHOD** · needs: T05
   - `email_otp`:
     - `AuthScreen` has an email step → `signInWithOtp({ email, options: { shouldCreateUser: true } })` → a 6-digit code step → `verifyOtp({ email, token, type: 'email' })`.
     - Code input: 6 boxes, auto-advance, paste support, and a resend button with a 60 s countdown.
@@ -163,12 +163,12 @@ Status: `[ ]` todo · `[~]` in progress · `[x]` done (SHA) · `[!]` blocked (re
   - `password`: add "Şifremi unuttum" (forgot password) using `resetPasswordForEmail` + OTP type `recovery` + a new-password screen.
   - Section 5: the email template must include `{{ .Token }}`; "Confirm email" settings as they apply to the chosen method; and **custom SMTP is required**, because Supabase's built-in email is rate-limited for testing only.
 
-- [ ] **T07 Conversation trigger** · needs: T03
+- [~] **T07 Conversation trigger** · needs: T03
   - Migration: a `SECURITY DEFINER` function + `after insert on interests` trigger that inserts the conversation (`on conflict do nothing`).
   - Delete `reconcileFreelancerConversations` and the `ensureConversation` call and file.
   - Update the RLS insert policy on `conversations` only if it's now unused (keep it if harmless, and say which).
 
-- [ ] **T08 Profile fields + edit profile** · needs: T03
+- [~] **T08 Profile fields + edit profile** · needs: T03
   - Migration on `profiles`:
     - `district` text with a CHECK in: Beylikdüzü, Avcılar, Esenyurt, Büyükçekmece, Küçükçekmece, Başakşehir, Bahçelievler, Bakırköy, Beyoğlu, Kadıköy, Diğer
     - `bio` ≤ 500 characters
@@ -319,6 +319,7 @@ Already known before the loop starts:
 
 - T01: nothing to tap (docs only).
 - T02: after installing a build, the launcher label reads **Nar**, the splash is the pomegranate icon on warm paper (#F2ECD9), and the sign-in title says "Nar".
+- T03: the whole app is in Turkish: sign-in reads "Giriş yap", tabs read "İlanlarım / Mesajlar / Profil" (business) or "İlanlar / Mesajlar / Profil" (freelancer), and every date looks like "25 Eyl 2026" with 24-hour times in chat.
 
 ---
 

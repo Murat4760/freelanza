@@ -131,6 +131,10 @@ const tr = {
   'review.commentPlaceholder': 'Birkaç kelimeyle anlat...',
   'review.submit': 'Değerlendirmeyi gönder',
 
+  // --- auth flow: profile retry + email code sign-in (T05, T06) ---
+
+  // --- profile fields + edit profile (T08) ---
+
 };
 
 export default tr;

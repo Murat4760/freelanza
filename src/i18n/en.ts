@@ -132,6 +132,10 @@ const en: Record<TranslationKey, string> = {
   'review.commentPlaceholder': 'How did it go?',
   'review.submit': 'Submit review',
 
+  // --- auth flow: profile retry + email code sign-in (T05, T06) ---
+
+  // --- profile fields + edit profile (T08) ---
+
 };
 
 export default en;
