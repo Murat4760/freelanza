@@ -1,0 +1,306 @@
+# Nar launch loop
+
+This file is both the **instructions** and the **state** for a `/loop` run of Claude Code in a cloud container. It lives in the repo at `docs/NAR_LOOP.md`, so progress survives context compaction and session restarts.
+
+Repo `Murat4760/freelanza` · Expo SDK 54 · React Native 0.81 · Supabase · Audited 25 Sep 2026 against `master` @ 3ad5c98
+
+---
+
+## 0. Config (Murad fills this in BEFORE the first run)
+
+| Key | Value | Notes |
+|---|---|---|
+| ANDROID_PACKAGE | `com.muradguluzade.nar` | **Permanent after the first Play upload.** Change it now or never. |
+| APP_NAME | `Nar` | |
+| LOGIN_METHOD | `email_otp` | `email_otp` = 6-digit code, no passwords (recommended). `password` = keep passwords, add a reset flow. |
+| WORK_BRANCH | `claude/nar-launch-loop-h7s08g` | Was `nar-launch`. Overridden for this run: the cloud session may only push to its designated branch. Never commit to `master`. |
+| EAS_BUILDS | `auto` | `auto` = build only if `EXPO_TOKEN` is set in the environment. `off` = never build. **This run: `EXPO_TOKEN` is not set → no builds.** |
+| LIVE_DB | `off` | `off` = write migrations and functions to files only; Murad applies them. Never touch the live Supabase project. |
+
+---
+
+## 1. Loop Protocol (run exactly ONE iteration per `/loop` tick)
+
+1. **Sync.** `git fetch` and check out `WORK_BRANCH`, creating it from `origin/master` if it doesn't exist. `git pull`. Run `npm install` if `package.json` changed since the last iteration.
+2. **Resume check.** If any task is marked `[~]` (in progress), a previous iteration crashed. Inspect `git status` and `git diff`. Finish the task if the work is salvageable; otherwise `git checkout .` and restart it.
+3. **Pick.** Take the **first** task in section 4 marked `[ ]` whose `needs:` tasks are all `[x]`. If none is pickable:
+   - If every task is `[x]` or `[!]` → do **Finish** (step 9).
+   - Otherwise (the only tasks left are waiting on a blocked dependency) → do **Finish** as well.
+4. **Claim.** Change its box to `[~]`, then commit and push this file alone with the message `chore(loop): start Txx`.
+5. **Build.** Implement the task, following the **Rules** (section 2).
+   - If the task is too big for one iteration, split it in this file into `Txxa`, `Txxb`, … (each `[ ]`), do only `Txxa`, and mark `Txx` itself `[x] (split)`.
+6. **Verify** (all must pass; all are cloud-safe):
+   - `npx tsc --noEmit`
+   - `npx expo export --platform android --output-dir /tmp/nar-export` (proves the JS bundle and imports resolve), then delete `/tmp/nar-export`.
+   - For SQL tasks: re-read the migration against `supabase/schema.sql` for naming clashes, RLS on every new table, grants and revokes. Also extend `scripts/test-authz-v2.sh` with assertions for the new tables or policies. **Don't run the script**, since it needs the live DB.
+   - If verification fails and you can't fix it this iteration: `git checkout .`, add a `retry:` note under the task, and set it back to `[ ]`. On the **second** failure, mark it `[!]` with the reason and move on next tick.
+7. **Record.**
+   - Mark the task `[x]` and put the short commit SHA after it.
+   - Append to **section 5 (Manual steps)** anything Murad must do for this task: apply migration X, deploy function Y, set secret Z, configure webhook W. Include exact commands or clicks.
+   - Append to **section 6 (Phone test checklist)** one line of what to tap on the phone to verify the task.
+   - Commit code + this file together as `feat(Txx): <title>` (or `fix(...)`), then push.
+8. **Schedule the next tick** as soon as allowed (60 s), or keep your own interval if the loop has one. **Never start a second task in the same iteration.**
+9. **Finish.**
+   - Write section 7 (Final report): what's done, what's `[!]` blocked and why, and which manual steps are still open.
+   - Open a PR from `WORK_BRANCH` → `master` titled "Nar launch" with section 7 as the body. **Don't merge it.**
+   - Then **stop the loop.**
+
+**Hard stop conditions** (stop the loop immediately and write why in section 7): a secret shows up in the diff; you'd need to force-push; you'd need to touch `master`; or three tasks in a row end up `[!]`.
+
+### 1b. Parallel mode (this run)
+
+Murad asked for parallel agents, so this run replaces "one task per tick" with **waves**:
+
+- The orchestrator (main session) owns this file, `WORK_BRANCH` and every push. Agents never edit this file.
+- Each wave spawns one agent per independent task (or per chain of tasks that touch the same files), each in its own git worktree branched from the current `WORK_BRANCH` tip.
+- Agents implement, run the section 6 verify steps in their worktree, and commit `feat(Txx): <title>` per task. They report manual steps and a phone-test line back to the orchestrator.
+- The orchestrator cherry-picks each agent's commits onto `WORK_BRANCH`, resolves conflicts (mostly append-only: `tr.ts`, `en.ts`, `schema.sql`, `test-authz-v2.sh`), re-runs `tsc` + `expo export` on the merged tip, then records SHAs + sections 5/6 in one `chore(loop): record …` commit and pushes.
+- Claims are batched per wave: `chore(loop): start T05, T06, …`.
+- Large tasks are split per step 5 when that removes a file conflict between parallel agents.
+
+---
+
+## 2. Rules (apply to every task)
+
+**Environment**
+- This is a **cloud container**. There's no emulator, no phone and no display. **Ignore any instruction to launch an emulator**, including the old one in `CLAUDE.md` (T01 removes it).
+- `LIVE_DB=off`: never run `supabase db push`, never deploy functions, never call the live project. Write the files and log the manual step.
+- `EAS_BUILDS`: only run `eas build` in T04 and T29, and only if `EXPO_TOKEN` is set. Use `--profile preview --non-interactive --no-wait`, and log the build URL in section 5.
+- Secrets: never write keys into the repo. `service_role` is used only inside Edge Functions, through `Deno.env`. Client env vars stay `EXPO_PUBLIC_*` and go into EAS env, not files.
+
+**Code**
+- Surgical changes only. Don't refactor code outside the task. Match the existing style: `StyleSheet`, `theme.ts` tokens, `useCallback`, and ref-based double-tap guards (see `BrowseGigsScreen`).
+- Every DB change goes in a **new file** in `supabase/migrations/` (timestamp prefix) **and** is appended to `supabase/schema.sql`.
+- Every new table gets RLS in the same migration, following the existing pattern: one policy per operation, `(select auth.uid())`, UPDATE policies with USING + WITH CHECK, `revoke ... from anon`, `revoke truncate`. Any `SECURITY DEFINER` function sets `search_path = public` and gets `revoke all ... from public, anon`.
+- After T03, **no hardcoded user-facing strings**. Everything goes through `t()` with keys in both `tr.ts` and `en.ts`.
+- Install native packages **only in T04**. Any later need for a new native package: stop, mark the task `[!]`, and explain why, because it forces Murad to rebuild his dev client.
+- Use `npx expo install <pkg>`, never plain `npm i`, for anything with native code.
+- Out of scope: payments, an admin panel, image uploads, dark mode, iOS-specific work.
+
+**Motion (P3 tasks)**
+- Constants live in `src/motion.ts`. UI springs use `{ damping: 16, stiffness: 180 }`; "pop" springs use `{ damping: 12, stiffness: 220 }`. Durations are 150–300 ms, never more than 400 ms.
+- UI-thread worklets only (Reanimated). No JS-driven `Animated` loops.
+- `useReducedMotion()` = true → replace motion with opacity fades.
+- Haptics only on meaningful state changes, via `src/lib/haptics.ts`.
+- No AI-generated images or video, no Lottie, no scroll-linked animations. Build everything from Views, react-native-svg and springs.
+- Signature motif: **seeds**, small round Views. One `<Seeds>` component is reused everywhere.
+
+---
+
+## 3. Audit findings (context for the tasks, don't re-audit)
+
+- **Auth:** the email-confirm link goes to Supabase's Site URL (localhost) and `detectSessionInUrl: false`, so signup is broken on phones. There's no password reset.
+- **`AuthContext.fetchProfile`** treats network errors as "no profile". Offline users land on RoleSelection, and profile creation then fails with a duplicate key.
+- **Play blockers:** no account deletion (in-app + web URL required), no report/block despite having chat (UGC policy), no privacy policy.
+- **No push notifications at all.**
+- **UI is English-only**, and dates use `toLocaleDateString()` with no locale.
+- **The feed card hides the description**, so freelancers apply blind.
+- **Ratings only show on your own profile**, and interest rows aren't tappable. There's no public profile, and no bio, district or Instagram fields.
+- **`gigs.category` has no DB CHECK.** The categories don't match the launch wedge (photo, menu, Reels).
+- **Conversation creation is client best-effort** (`ensureConversation`) plus a reconcile that upserts every interest on **every focus** of the Messages tab.
+- **The chat uses `KeyboardAvoidingView behavior={undefined}` on Android** under SDK 54 edge-to-edge, so the input can hide behind the keyboard. It also has a hardcoded iOS offset of 90.
+- **`ChatThreadScreen` loads messages only on mount**, so messages missed during a socket drop never appear.
+- **Double fetch (effect + focus)** in `ConversationsListScreen` and `ProfileScreen`.
+- **The chat input reuses `TextField` with `label=""`** and a negative-margin hack.
+- **Raw Postgres/Supabase error strings are shown to users.**
+- **`src/lib/supabase.ts` throws at import if env is missing.** `.env` is gitignored, so EAS builds need EAS env vars.
+- **`profiles` is readable by every authenticated user** (`profiles_sel_all`), so a phone number must never go there.
+- **FKs to `profiles` have no ON DELETE behaviour.**
+- **ObsidianUI (obsidianui.dev) is web-only** (React + Tailwind) and can't be used in React Native. Its Text Reel and Draggable Marquee ideas are rebuilt natively in T21 and T27.
+
+---
+
+## 4. Tasks
+
+Status: `[ ]` todo · `[~]` in progress · `[x]` done (SHA) · `[!]` blocked (reason)
+
+### Foundation
+
+- [~] **T01 Update CLAUDE.md**
+  - Replace the emulator section with: "Cloud container: no emulator. Verify with `tsc` + `expo export`. Murad tests on his phone with a dev build."
+  - Add the Code rules from section 2 and the rename to Nar. Point to `docs/NAR_LOOP.md` as the work plan.
+
+- [~] **T02 Rename + EAS config** · needs: T01
+  - `app.json`: `name` = APP_NAME, `slug: "nar"`, `scheme: "nar"`, `android.package` = ANDROID_PACKAGE, `android.versionCode: 1`, and the `expo-splash-screen` plugin wired to `assets/splash-icon.png`.
+  - `eas.json` with three profiles:
+    - `development`: `developmentClient: true`, APK
+    - `preview`: APK, internal distribution
+    - `production`: AAB, `autoIncrement`
+  - Replace the "Freelanza" text in the UI.
+  - Log in section 5 that `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_ANON_KEY` must be set as EAS env vars for all three environments.
+
+- [ ] **T03 i18n** · needs: T02
+  - Add `src/i18n/tr.ts` and `src/i18n/en.ts` (flat key → string), plus `src/i18n/index.ts` exporting `t(key, params?)`. Default to `tr`, with `en` only as a fallback when the device language isn't Turkish (`expo-localization` is installed in T04; until then, hardcode `tr`).
+  - Move **every** existing user-facing string in all screens and components to keys, and write natural Turkish, not literal translation.
+  - Add a date helper `formatDate` / `formatTime` using `tr-TR` and replace every `toLocale*` call.
+
+- [ ] **T04 Install all native dependencies at once** · needs: T03
+  - Run `npx expo install` for: `react-native-reanimated react-native-worklets react-native-gesture-handler expo-haptics expo-linear-gradient react-native-svg react-native-keyboard-controller expo-notifications expo-device expo-localization expo-font`
+  - Bottom sheet: check that the current `@gorhom/bottom-sheet` supports Reanimated 4. If it does, install it. If not, note it here; T17 will build the sheet from Reanimated + Gesture Handler instead.
+  - Toasts: same compatibility check for `sonner-native`. If it's incompatible, T16 builds a small toast component.
+  - Add the required babel/app.json plugin config: the Reanimated/worklets plugin per its current docs, the `expo-notifications` plugin, and `GestureHandlerRootView` + `KeyboardProvider` in `App.tsx`. Wire `expo-localization` into `t()`.
+  - Run `npx expo-doctor` and fix what it flags.
+  - If `EXPO_TOKEN` is set: start `eas build --profile development -p android --no-wait` and log the URL in section 5. **This is the dev client Murad installs once.**
+
+### P0: Launch blockers
+
+- [ ] **T05 Fix fetchProfile error handling** · needs: T03
+  - `fetchProfile` returns `{ profile, error }`. On error, `RootNavigator` shows a retry screen instead of RoleSelection.
+
+- [ ] **T06 Auth per LOGIN_METHOD** · needs: T05
+  - `email_otp`:
+    - `AuthScreen` has an email step → `signInWithOtp({ email, options: { shouldCreateUser: true } })` → a 6-digit code step → `verifyOtp({ email, token, type: 'email' })`.
+    - Code input: 6 boxes, auto-advance, paste support, and a resend button with a 60 s countdown.
+    - Remove the password fields and `passwordError`.
+  - `password`: add "Şifremi unuttum" (forgot password) using `resetPasswordForEmail` + OTP type `recovery` + a new-password screen.
+  - Section 5: the email template must include `{{ .Token }}`; "Confirm email" settings as they apply to the chosen method; and **custom SMTP is required**, because Supabase's built-in email is rate-limited for testing only.
+
+- [ ] **T07 Conversation trigger** · needs: T03
+  - Migration: a `SECURITY DEFINER` function + `after insert on interests` trigger that inserts the conversation (`on conflict do nothing`).
+  - Delete `reconcileFreelancerConversations` and the `ensureConversation` call and file.
+  - Update the RLS insert policy on `conversations` only if it's now unused (keep it if harmless, and say which).
+
+- [ ] **T08 Profile fields + edit profile** · needs: T03
+  - Migration on `profiles`:
+    - `district` text with a CHECK in: Beylikdüzü, Avcılar, Esenyurt, Büyükçekmece, Küçükçekmece, Başakşehir, Bahçelievler, Bakırköy, Beyoğlu, Kadıköy, Diğer
+    - `bio` ≤ 500 characters
+    - `instagram` ≤ 30 characters, matching `^[A-Za-z0-9._]+$`
+    - `skills` text[]
+    - `deleted_at` timestamptz
+  - Column grants: update allowed on `full_name, district, bio, instagram, skills` only. Never `role`, never `deleted_at`.
+  - Add district to RoleSelection, plus an **Edit profile** screen reachable from Profile.
+  - **No phone number anywhere.**
+
+- [ ] **T09 Public profile + visible ratings** · needs: T08
+  - Add a `PublicProfileScreen({ userId })`: name, role, district, bio, an Instagram link (`Linking.openURL`), rating, and the reviews list. Reuse the parts of `ProfileScreen`, including `Stars`.
+  - Open it from: GigDetail interest rows (make them tappable), the chat header, and the business name on feed cards.
+  - Show the rating inline ("★ 4.8 · 12") in the interest rows, on the feed card (business rating) and in the chat header, using the `profile_ratings` view.
+  - Add a "Mesaj gönder" (send message) button that finds the conversation for (gig, freelancer) and navigates across tabs to `MessagesTab` → `ChatThread`.
+
+- [ ] **T10 Gig fields, categories, templates, filters** · needs: T08
+  - Migration on `gigs`:
+    - A CHECK on `category` in `web_dev, ugc_content, social_media, photography, menu_design, video_reels, other`
+    - `district` (same list as T08)
+    - `is_onsite` boolean, default true
+    - `price_try` int, nullable, 0–1,000,000
+  - Update `src/lib/categories.ts` and `types/models.ts` to match.
+  - `PostGigScreen`: template chips that prefill title, description, category and suggested price, with editable fields:
+    - Menü fotoğraf çekimi (menu photo shoot, 20–25 items), ~3,500 TL
+    - 4 Reels paketi (4-Reels pack)
+    - QR menü tasarımı (QR menu design)
+    - Google İşletme profili kurulumu (Google Business profile setup)
+    - Label prices as suggestions.
+  - Feed: category chips + a district filter, with the user's own district first. Cards show district, the on-site badge and the price.
+
+- [ ] **T11 My applications** · needs: T10
+  - A segmented control on BrowseGigs: "Açık işler / Başvurularım" (open gigs / my applications). The applications view includes closed gigs I applied to (this needs a SELECT path: an RLS tweak or a `security_invoker` view joining `interests` → `gigs` for the caller; choose whichever is least permissive).
+
+- [ ] **T12 Report + block** · needs: T09
+  - Migration:
+    - `reports` (`reporter_id`, `reported_user_id`, `message_id` nullable, `reason` ≤ 500, `created_at`): insert-own only, **no select for clients**.
+    - `blocks` (`blocker_id`, `blocked_id`, unique pair, no self-block): select/insert/delete for your own rows.
+    - Update `messages_ins_participant` to deny sending when either side has blocked the other.
+  - UI: a "…" menu in the chat header and on the public profile with "Şikayet et" (report, with a reason picker) and "Engelle / Engeli kaldır" (block / unblock). Blocked conversations are hidden from the list.
+
+- [ ] **T13 Account deletion** · needs: T08, T12
+  - Edge Function `supabase/functions/delete-account` that verifies the caller's JWT and uses `service_role` from env. Steps: anonymize the profile (`full_name = 'Silinmiş kullanıcı'`, clear bio/instagram/skills, set `deleted_at`), close their open gigs, delete their push tokens (after T14, or guard it), then delete or ban the auth user so they can't log back in. **FKs must not break**, so check whether deleting the auth user is blocked by `profiles.id → auth.users`; if it is, ban instead, and explain.
+  - UI: "Hesabımı sil" (delete my account) in Profile with a typed confirm (the user types "SİL").
+  - Hide `deleted_at` users' gigs from the feed.
+  - Section 5: the deploy command, plus the need for a web deletion page URL on the Play listing.
+
+- [ ] **T14 Push notifications** · needs: T04, T07
+  - Migration: `push_tokens` (`user_id`, `token` unique, `platform`, `updated_at`) with RLS for your own rows.
+  - Client: ask for permission after the first successful action (not at launch), register the Expo push token, and upsert it. Tapping a notification deep-links into the chat or gig.
+  - Edge Function `notify`: triggered on `interests` INSERT (→ the business: "X işine başvurdu", X applied to your gig) and on `messages` INSERT (→ the recipient, with a preview). Skip the send if the recipient is blocked or deleted. Uses the Expo Push API.
+  - Trigger mechanism: `pg_net` from a migration, or a dashboard Database Webhook. Pick one and document the setup in section 5, including the shared-secret header.
+  - Section 5: Firebase project + FCM V1 key uploaded to EAS.
+
+### P2: Bug fixes
+
+- [ ] **T15 Chat and list reliability** · needs: T04
+  - Use react-native-keyboard-controller in `ChatThreadScreen` and drop the iOS offset of 90.
+  - Refetch messages when the screen gains focus and when `AppState` goes back to active.
+  - Remove the duplicate `useEffect` loads where `useFocusEffect` already loads (`ConversationsListScreen`, `ProfileScreen`).
+  - Give the chat its own `ChatInput` component (no `TextField` hack).
+  - Add a `friendlyError(err)` in `src/lib/errors.ts` that maps common Supabase/Postgres codes (23505, 23514, 42501, network) to Turkish `t()` messages, and use it everywhere `error.message` is shown.
+
+### P3: Premium motion and UX
+
+- [ ] **T16 Motion foundation** · needs: T04
+  - `src/motion.ts` (springs, durations)
+  - `src/lib/haptics.ts` (`tap`, `select`, `success`, `warning`, `heavy`; haptics stay on under reduce motion, only visual motion is reduced)
+  - `src/components/Seeds.tsx` (burst / bounce / confetti modes, driven by props)
+  - The toast system (sonner-native or custom per T04): slides in from the top with a spring. Replace transient `ErrorText` uses with it; keep field validation inline.
+
+- [ ] **T17 Gig detail bottom sheet** · needs: T10, T16
+  - Tapping a feed card opens a sheet at 60% that can be dragged to 92%, with the backdrop fading to 40%. It shows the full description, district, on-site badge, price, and the business with its rating.
+  - The Interested button is pinned at the bottom.
+  - Cards scale to 0.97 while pressed. Drag-to-close uses a velocity spring.
+
+- [ ] **T18 "I'm Interested" moment** · needs: T17
+  - The button springs into a check pill (the width animates, the label crossfades, the SVG check draws via `strokeDashoffset`).
+  - 6–8 seeds burst out and fade within 450 ms, with a `success` haptic.
+
+- [ ] **T19 Staggered lists** · needs: T16
+  - Feed, conversations and reviews: `FadeInDown.springify()` with a 35 ms × index delay, first 8 items only, first load only.
+  - `FadeOut` on exit and `LinearTransition` for siblings.
+
+- [ ] **T20 Skeletons** · needs: T16
+  - Card-shaped skeletons with an `expo-linear-gradient` shimmer (1.2 s loop) for the feed, conversations and profile. Keep a spinner only for the initial auth check.
+
+- [ ] **T21 Chat alive** · needs: T15, T16
+  - New bubbles scale in from 0.85 → 1, anchored at the bottom corner on their own side.
+  - The send button is dim when the input is empty and springs to primary when there's text. On press: `tap` haptic plus an arrow nudge.
+  - Typing indicator: 3 seeds bouncing, driven by Realtime **broadcast** on the conversation channel (throttled 1 per 2 s, hidden after 4 s idle). No DB writes.
+  - Rolling-digit unread badge (each digit is a vertical strip that springs to the new value), used in the conversation rows.
+
+- [ ] **T22 Hold-to-confirm + completion confetti** · needs: T16
+  - Replace the Mark-complete modal with a press-and-hold button: the fill sweeps across in 1.2 s, releasing early springs it back, `select` haptics fire at 33% and 66%, and `success` fires at the end.
+  - When both sides have confirmed, play a one-time seed confetti (~24 seeds, gravity, 1.2 s), then slide in the "Review X" button.
+
+- [ ] **T23 Star rating input** · needs: T16
+  - Tapped stars pop in sequence (1 → 1.3 → 1, 40 ms stagger), and dragging across the stars sets the value, with a `select` haptic on each change.
+
+- [ ] **T24 Animated tab bar** · needs: T21
+  - A custom `tabBar`: a sliding pill indicator (spring), an icon bounce on the active tab, and a rolling-digit unread badge on the Messages tab.
+
+- [ ] **T25 Role selection doors** · needs: T16
+  - Press scales the card to 0.97. Once selected, the card grows slightly with a primary border and the other fades to 50%. The Continue button slides up after a choice is made.
+
+- [ ] **T26 Pomegranate pull-to-refresh (feed only)** · needs: T16
+  - An SVG pomegranate outline fills with seeds as you pull. At the threshold it cracks (scale pop + `heavy` haptic), and the seeds orbit while loading.
+
+- [ ] **T27 Recent-jobs ticker** · needs: T10, T16
+  - A thin auto-scrolling strip on top of the feed: "✓ Menü çekimi · Beylikdüzü · 2 gün önce" (menu shoot · Beylikdüzü · 2 days ago), built from **real** completed `job_completions` (this needs a `security_invoker` view exposing only title, category, district and completed_at; no names). It's draggable and resumes after release. Hidden when there are fewer than 3 items.
+
+- [ ] **T28 Heading typeface** · needs: T04
+  - Add one display face for headings only (for example Bricolage Grotesque via `@expo-google-fonts`, if the package exists; otherwise choose a comparable one). **Verify the ğ ş ı İ ç ö ü glyphs.** Body text stays on the system font.
+  - Update the design-decision comment in `theme.ts`. Keep the palette; the terracotta accent is already pomegranate-adjacent.
+
+### Wrap-up
+
+- [ ] **T29 Final audit** · needs: all tasks above are `[x]` or `[!]`
+  - Run `tsc`, `expo-doctor` and `expo export`.
+  - Grep for leftover hardcoded strings outside `src/i18n`, for any `service_role` / secret patterns, and for `console.log`.
+  - Make sure `supabase/schema.sql` matches the migrations.
+  - If `EXPO_TOKEN` is set: start a `preview` build and log the URL.
+  - Then do Loop Protocol step 9 (Finish).
+
+---
+
+## 5. Manual steps for Murad (the loop appends here)
+
+Already known before the loop starts:
+- [ ] Google Play Console personal account + ID verification. The closed test needs **12+ testers for 14 days**.
+- [ ] A privacy policy + KVKK aydınlatma metni (privacy notice) + an account-deletion web page on your domain.
+- [ ] Check that the Supabase project region is EU (Frankfurt).
+- [ ] TÜRKPATENT search for "NAR" in classes 9, 35 and 42.
+- [ ] Put `EXPO_TOKEN` in the container environment if you want the loop to start builds.
+
+---
+
+## 6. Phone test checklist (the loop appends one line per task)
+
+---
+
+## 7. Final report (written by the loop at Finish)
