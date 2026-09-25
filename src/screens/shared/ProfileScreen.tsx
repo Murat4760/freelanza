@@ -3,10 +3,13 @@ import { FlatList, StyleSheet, Text, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useAuth } from '../../context/AuthContext';
 import { useFocusEffect } from '@react-navigation/native';
+import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { formatDate, t } from '../../i18n';
+import { districtLabel } from '../../lib/districts';
 import { supabase } from '../../lib/supabase';
 import { colors, fontSizes, radii, spacing } from '../../theme';
 import type { ProfileRating, ReviewRow } from '../../types/models';
+import type { ProfileStackParamList } from '../../types/navigation';
 import Badge from '../../components/Badge';
 import Button from '../../components/Button';
 import EmptyState from '../../components/EmptyState';
@@ -61,7 +64,9 @@ function initials(fullName: string): string {
   return letters || '?';
 }
 
-export default function ProfileScreen() {
+type Props = NativeStackScreenProps<ProfileStackParamList, 'Profile'>;
+
+export default function ProfileScreen({ navigation }: Props) {
   const { profile, signOut } = useAuth();
   const [signingOut, setSigningOut] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -151,9 +156,44 @@ export default function ProfileScreen() {
             ) : (
               <Text style={styles.noRatingText}>{t('profile.noReviews')}</Text>
             )}
+            {profile.district || profile.instagram ? (
+              <View style={styles.metaRow}>
+                {profile.district ? (
+                  <View style={styles.metaItem}>
+                    <Ionicons name="location-outline" size={16} color={colors.textMuted} />
+                    <Text style={styles.metaText}>{districtLabel(profile.district)}</Text>
+                  </View>
+                ) : null}
+                {profile.instagram ? (
+                  <View style={styles.metaItem}>
+                    <Ionicons name="logo-instagram" size={16} color={colors.textMuted} />
+                    <Text style={styles.metaText}>
+                      {t('profileFields.instagramHandle', { handle: profile.instagram })}
+                    </Text>
+                  </View>
+                ) : null}
+              </View>
+            ) : null}
+            {profile.bio ? <Text style={styles.bio}>{profile.bio}</Text> : null}
+            {profile.skills && profile.skills.length > 0 ? (
+              <View style={styles.skillsRow}>
+                {profile.skills.map((skill, index) => (
+                  <View key={`${index}-${skill}`} style={styles.skillChip}>
+                    <Text style={styles.skillText}>{skill}</Text>
+                  </View>
+                ))}
+              </View>
+            ) : null}
           </View>
 
           <ErrorText message={error} />
+
+          <Button
+            title={t('editProfile.title')}
+            variant="secondary"
+            onPress={() => navigation.navigate('EditProfile')}
+            style={styles.editButton}
+          />
 
           <Button
             title={t('profile.logOut')}
@@ -222,9 +262,44 @@ const styles = StyleSheet.create({
     marginTop: spacing.md,
     marginBottom: spacing.sm,
   },
+  editButton: {
+    marginTop: spacing.lg,
+  },
   logout: {
     marginTop: spacing.lg,
   },
+  metaRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+    gap: spacing.md,
+    marginTop: spacing.md,
+  },
+  metaItem: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
+  metaText: { fontSize: fontSizes.sm, color: colors.textMuted },
+  bio: {
+    marginTop: spacing.md,
+    fontSize: fontSizes.md,
+    color: colors.text,
+    textAlign: 'center',
+    lineHeight: fontSizes.md * 1.4,
+  },
+  skillsRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+    gap: spacing.xs,
+    marginTop: spacing.md,
+  },
+  skillChip: {
+    backgroundColor: colors.bg,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radii.sm,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xs,
+  },
+  skillText: { fontSize: fontSizes.sm, color: colors.text },
   ratingRow: {
     flexDirection: 'row',
     alignItems: 'center',

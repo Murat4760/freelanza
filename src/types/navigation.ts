@@ -28,14 +28,19 @@ export type MessagesStackParamList = {
   };
 };
 
+export type ProfileStackParamList = {
+  Profile: undefined;
+  EditProfile: undefined;
+};
+
 export type BusinessTabParamList = {
   MyGigsTab: NavigatorScreenParams<BusinessStackParamList>;
   MessagesTab: NavigatorScreenParams<MessagesStackParamList>;
-  Profile: undefined;
+  ProfileTab: NavigatorScreenParams<ProfileStackParamList>;
 };
 
 export type FreelancerTabParamList = {
   BrowseGigs: undefined;
   MessagesTab: NavigatorScreenParams<MessagesStackParamList>;
-  Profile: undefined;
+  ProfileTab: NavigatorScreenParams<ProfileStackParamList>;
 };

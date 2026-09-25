@@ -11,6 +11,7 @@ import type {
   BusinessTabParamList,
   FreelancerTabParamList,
   MessagesStackParamList,
+  ProfileStackParamList,
 } from '../types/navigation';
 import LoadingView from '../components/LoadingView';
 import AuthScreen from '../screens/auth/AuthScreen';
@@ -22,12 +23,14 @@ import PostGigScreen from '../screens/business/PostGigScreen';
 import BrowseGigsScreen from '../screens/freelancer/BrowseGigsScreen';
 import ChatThreadScreen from '../screens/shared/ChatThreadScreen';
 import ConversationsListScreen from '../screens/shared/ConversationsListScreen';
+import EditProfileScreen from '../screens/shared/EditProfileScreen';
 import ProfileScreen from '../screens/shared/ProfileScreen';
 import ReviewFormScreen from '../screens/shared/ReviewFormScreen';
 
 const AuthStack = createNativeStackNavigator<AuthStackParamList>();
 const BusinessStack = createNativeStackNavigator<BusinessStackParamList>();
 const MessagesStack = createNativeStackNavigator<MessagesStackParamList>();
+const ProfileStack = createNativeStackNavigator<ProfileStackParamList>();
 const BusinessTab = createBottomTabNavigator<BusinessTabParamList>();
 const FreelancerTab = createBottomTabNavigator<FreelancerTabParamList>();
 
@@ -50,6 +53,23 @@ function MessagesNavigator() {
         options={{ title: t('nav.leaveReview'), presentation: 'modal' }}
       />
     </MessagesStack.Navigator>
+  );
+}
+
+function ProfileNavigator() {
+  return (
+    <ProfileStack.Navigator>
+      <ProfileStack.Screen
+        name="Profile"
+        component={ProfileScreen}
+        options={{ title: t('nav.profile') }}
+      />
+      <ProfileStack.Screen
+        name="EditProfile"
+        component={EditProfileScreen}
+        options={{ title: t('editProfile.title') }}
+      />
+    </ProfileStack.Navigator>
   );
 }
 
@@ -137,9 +157,10 @@ export default function RootNavigator() {
           }}
         />
         <BusinessTab.Screen
-          name="Profile"
-          component={ProfileScreen}
+          name="ProfileTab"
+          component={ProfileNavigator}
           options={{
+            headerShown: false,
             title: t('nav.profile'),
             tabBarIcon: ({ color, size }) => (
               <Ionicons name="person-circle-outline" color={color} size={size} />
@@ -174,9 +195,10 @@ export default function RootNavigator() {
         }}
       />
       <FreelancerTab.Screen
-        name="Profile"
-        component={ProfileScreen}
+        name="ProfileTab"
+        component={ProfileNavigator}
         options={{
+          headerShown: false,
           title: t('nav.profile'),
           tabBarIcon: ({ color, size }) => (
             <Ionicons name="person-circle-outline" color={color} size={size} />

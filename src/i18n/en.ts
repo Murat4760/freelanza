@@ -140,6 +140,27 @@ const en: Record<TranslationKey, string> = {
   'auth.codeRateLimited': "You've asked for a code too often. Wait a bit and try again.",
 
   // --- profile fields + edit profile (T08) ---
+  'district.other': 'Other',
+  'district.placeholder': 'Pick a district',
+  'profileFields.fullNameLabel': 'Full name',
+  'profileFields.districtLabel': 'District',
+  'profileFields.districtRequired': 'Pick the district you are in.',
+  'profileFields.nameTooLong': 'Your name can be at most {max} characters.',
+  'profileFields.bioTooLong': 'Your bio can be at most {max} characters.',
+  'profileFields.instagramTooLong': 'An Instagram username can be at most {max} characters.',
+  'profileFields.instagramInvalid':
+    'Use only English letters, numbers, periods (.) and underscores (_).',
+  'profileFields.skillsTooMany': 'You can add up to {max} skills.',
+  'profileFields.skillTooLong': 'Each skill can be at most {max} characters.',
+  'profileFields.instagramHandle': '@{handle}',
+  'editProfile.title': 'Edit profile',
+  'editProfile.bioLabel': 'About you',
+  'editProfile.bioLabelWithCount': 'About you ({count}/{max})',
+  'editProfile.bioPlaceholder': 'What do you do, and what are you good at? A few sentences is enough.',
+  'editProfile.instagramLabel': 'Instagram (optional)',
+  'editProfile.instagramPlaceholder': 'your_username',
+  'editProfile.skillsLabel': 'Skills (separate with commas)',
+  'editProfile.skillsPlaceholder': 'e.g. product photos, Reels, menu design',
 
   // --- errors (T15) ---
   'errors.duplicate': "You've already done that.",

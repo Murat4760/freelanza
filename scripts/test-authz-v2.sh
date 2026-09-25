@@ -316,5 +316,62 @@ CODE=$(json_get "$RES" "code")
 check "trigger function is not callable as an RPC" "$OK" "response: $RES"
 
 echo
+echo "== Happy path + attack tests: profile fields (T08) =="
+
+# Remember Kerem's editable fields so the run leaves his profile as it found it.
+ORIG_PROFILE=$(free_call "$SUPABASE_URL/rest/v1/profiles?id=eq.$FREE_ID&select=district,bio,instagram,skills")
+RESTORE_BODY=$(node -e 'let a; try { a = JSON.parse(process.argv[1]); } catch { a = []; } process.stdout.write(JSON.stringify(Array.isArray(a) && a[0] ? a[0] : {}))' "$ORIG_PROFILE")
+
+# 28. Kerem updates his own bio + district (happy path).
+PROFILE_BODY=$(node -e 'process.stdout.write(JSON.stringify({bio:"Ürün fotoğrafı ve Reels çekiyorum.",district:"Kadıköy"}))')
+RES=$(free_call -X PATCH "$SUPABASE_URL/rest/v1/profiles?id=eq.$FREE_ID" -H "Prefer: return=representation" -d "$PROFILE_BODY")
+[ "$(json_get "$RES" "0.district")" = "Kadıköy" ] && [ "$(json_get "$RES" "0.bio")" = "Ürün fotoğrafı ve Reels çekiyorum." ] && OK=pass || OK=fail
+check "user can update their own bio and district (happy path)" "$OK" "response: $RES"
+
+# 29. Kerem tries to flip his own role (no UPDATE grant on role).
+RES=$(free_call -X PATCH "$SUPABASE_URL/rest/v1/profiles?id=eq.$FREE_ID" -H "Prefer: return=representation" -d '{"role":"business"}')
+LEN=$(json_array_len "$RES"); CODE=$(json_get "$RES" "code")
+[ "$LEN" = "0" ] || [ -n "$CODE" ] && OK=pass || OK=fail
+check "user cannot update their own role" "$OK" "response: $RES"
+
+# 30. Kerem tries to set his own deleted_at (only the delete-account function may).
+RES=$(free_call -X PATCH "$SUPABASE_URL/rest/v1/profiles?id=eq.$FREE_ID" -H "Prefer: return=representation" -d '{"deleted_at":"2026-01-01T00:00:00Z"}')
+LEN=$(json_array_len "$RES"); CODE=$(json_get "$RES" "code")
+[ "$LEN" = "0" ] || [ -n "$CODE" ] && OK=pass || OK=fail
+check "user cannot update their own deleted_at" "$OK" "response: $RES"
+
+# 31. deleted_at can't sneak in through INSERT either (INSERT is granted on
+# id/role/full_name/district only, so this is 42501 before any duplicate-key check).
+INSERT_BODY=$(node -e 'process.stdout.write(JSON.stringify({id:process.argv[1],role:"freelancer",full_name:"x",deleted_at:"2026-01-01T00:00:00Z"}))' "$FREE_ID")
+RES=$(free_call -X POST "$SUPABASE_URL/rest/v1/profiles" -H "Prefer: return=representation" -d "$INSERT_BODY")
+CODE=$(json_get "$RES" "code")
+[ "$CODE" = "42501" ] && OK=pass || OK=fail
+check "user cannot insert a profile row with deleted_at set" "$OK" "response: $RES"
+
+# 32. An invalid Instagram handle is rejected by the CHECK constraint.
+RES=$(free_call -X PATCH "$SUPABASE_URL/rest/v1/profiles?id=eq.$FREE_ID" -H "Prefer: return=representation" -d '{"instagram":"bad handle!"}')
+CODE=$(json_get "$RES" "code")
+[ "$CODE" = "23514" ] && OK=pass || OK=fail
+check "an invalid Instagram handle is rejected" "$OK" "response: $RES"
+
+# 33. A district outside the allowed list is rejected by the CHECK constraint.
+RES=$(free_call -X PATCH "$SUPABASE_URL/rest/v1/profiles?id=eq.$FREE_ID" -H "Prefer: return=representation" -d '{"district":"Atlantis"}')
+CODE=$(json_get "$RES" "code")
+[ "$CODE" = "23514" ] && OK=pass || OK=fail
+check "a district outside the allowed list is rejected" "$OK" "response: $RES"
+
+# 34. Attacker tries to edit Kerem's bio.
+RES=$(attacker_call -X PATCH "$SUPABASE_URL/rest/v1/profiles?id=eq.$FREE_ID" -H "Prefer: return=representation" -d '{"bio":"hacked"}')
+LEN=$(json_array_len "$RES"); CODE=$(json_get "$RES" "code")
+[ "$LEN" = "0" ] || [ -n "$CODE" ] && OK=pass || OK=fail
+check "user cannot edit someone else's bio" "$OK" "response: $RES"
+
+# Put Kerem's fields back.
+RES=$(free_call -X PATCH "$SUPABASE_URL/rest/v1/profiles?id=eq.$FREE_ID" -H "Prefer: return=representation" -d "$RESTORE_BODY")
+LEN=$(json_array_len "$RES")
+[ "$LEN" = "1" ] && OK=pass || OK=fail
+check "restore the freelancer's original profile fields" "$OK" "response: $RES"
+
+echo
 echo "== Summary: $PASS passed, $FAIL failed =="
 [ "$FAIL" -eq 0 ]

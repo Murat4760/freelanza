@@ -139,6 +139,27 @@ const tr = {
   'auth.codeRateLimited': 'Çok sık kod istedin. Biraz bekleyip tekrar dene.',
 
   // --- profile fields + edit profile (T08) ---
+  'district.other': 'Diğer',
+  'district.placeholder': 'İlçe seç',
+  'profileFields.fullNameLabel': 'Ad soyad',
+  'profileFields.districtLabel': 'İlçe',
+  'profileFields.districtRequired': 'Hangi ilçede olduğunu seç.',
+  'profileFields.nameTooLong': 'Adın en fazla {max} karakter olabilir.',
+  'profileFields.bioTooLong': 'Hakkında kısmı en fazla {max} karakter olabilir.',
+  'profileFields.instagramTooLong': 'Instagram kullanıcı adı en fazla {max} karakter olabilir.',
+  'profileFields.instagramInvalid':
+    'Sadece İngilizce harf, rakam, nokta (.) ve alt çizgi (_) kullanabilirsin.',
+  'profileFields.skillsTooMany': 'En fazla {max} yetenek ekleyebilirsin.',
+  'profileFields.skillTooLong': 'Her yetenek en fazla {max} karakter olabilir.',
+  'profileFields.instagramHandle': '@{handle}',
+  'editProfile.title': 'Profili düzenle',
+  'editProfile.bioLabel': 'Hakkında',
+  'editProfile.bioLabelWithCount': 'Hakkında ({count}/{max})',
+  'editProfile.bioPlaceholder': 'Ne iş yapıyorsun, nelerde iyisin? Birkaç cümleyle anlat.',
+  'editProfile.instagramLabel': 'Instagram (isteğe bağlı)',
+  'editProfile.instagramPlaceholder': 'kullanici_adin',
+  'editProfile.skillsLabel': 'Yetenekler (virgülle ayır)',
+  'editProfile.skillsPlaceholder': 'Örn. ürün fotoğrafı, Reels, menü tasarımı',
 
   // --- errors (T15) ---
   'errors.duplicate': 'Bunu zaten yapmışsın.',

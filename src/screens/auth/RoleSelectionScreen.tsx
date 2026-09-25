@@ -11,12 +11,13 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import TextField from '../../components/TextField';
+import DistrictPicker from '../../components/DistrictPicker';
 import ErrorText from '../../components/ErrorText';
 import { useAuth } from '../../context/AuthContext';
 import { t, type TranslationKey } from '../../i18n';
-import { nameError } from '../../lib/validation';
+import { districtError, fullNameError } from '../../lib/profileFields';
 import { colors, fontSizes, radii, spacing } from '../../theme';
-import type { Role } from '../../types/models';
+import type { District, Role } from '../../types/models';
 
 interface RoleOption {
   role: Role;
@@ -46,19 +47,23 @@ export default function RoleSelectionScreen() {
 
   const [fullName, setFullName] = useState('');
   const [nameFieldError, setNameFieldError] = useState<string | null>(null);
+  const [district, setDistrict] = useState<District | null>(null);
+  const [districtFieldError, setDistrictFieldError] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [pendingRole, setPendingRole] = useState<Role | null>(null);
 
   const handleSelectRole = useCallback(
     async (role: Role) => {
-      const nextNameError = nameError(fullName);
+      const nextNameError = fullNameError(fullName);
+      const nextDistrictError = districtError(district);
       setNameFieldError(nextNameError);
+      setDistrictFieldError(nextDistrictError);
       setFormError(null);
-      if (nextNameError) return;
+      if (nextNameError || nextDistrictError || !district) return;
 
       setPendingRole(role);
       try {
-        const error = await createProfile(role, fullName.trim());
+        const error = await createProfile(role, fullName.trim(), district);
         if (error) setFormError(error);
         // On success the profile row appears in context and the gate moves on.
       } catch (err: unknown) {
@@ -67,7 +72,7 @@ export default function RoleSelectionScreen() {
         setPendingRole(null);
       }
     },
-    [createProfile, fullName]
+    [createProfile, fullName, district]
   );
 
   const busy = pendingRole !== null;
@@ -95,6 +100,16 @@ export default function RoleSelectionScreen() {
             error={nameFieldError}
             placeholder={t('role.fullNamePlaceholder')}
             autoCapitalize="words"
+          />
+
+          <DistrictPicker
+            label={t('profileFields.districtLabel')}
+            value={district}
+            onChange={(d) => {
+              setDistrict(d);
+              if (districtFieldError) setDistrictFieldError(null);
+            }}
+            error={districtFieldError}
           />
 
           <View style={styles.cards}>

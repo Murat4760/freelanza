@@ -3,13 +3,35 @@
 export type Role = 'business' | 'freelancer';
 export type GigStatus = 'open' | 'closed';
 export type GigCategory = 'web_dev' | 'ugc_content' | 'social_media' | 'other';
+/** Matches the profiles_district_valid CHECK; the ordered list lives in src/lib/districts.ts. */
+export type District =
+  | 'Beylikdüzü'
+  | 'Avcılar'
+  | 'Esenyurt'
+  | 'Büyükçekmece'
+  | 'Küçükçekmece'
+  | 'Başakşehir'
+  | 'Bahçelievler'
+  | 'Bakırköy'
+  | 'Beyoğlu'
+  | 'Kadıköy'
+  | 'Diğer';
 
 export interface Profile {
   id: string;
   role: Role;
   full_name: string;
+  district: District | null;
+  bio: string | null;
+  instagram: string | null;
+  skills: string[] | null;
+  /** set by account deletion (service_role only) */
+  deleted_at: string | null;
   created_at: string;
 }
+
+/** The columns a user may update on their own profile (see the column grants). */
+export type ProfileUpdate = Pick<Profile, 'full_name' | 'district' | 'bio' | 'instagram' | 'skills'>;
 
 export interface Gig {
   id: string;

@@ -10,7 +10,7 @@ import type { Session } from '@supabase/supabase-js';
 import { t } from '../i18n';
 import { friendlyError } from '../lib/errors';
 import { supabase } from '../lib/supabase';
-import type { Profile, Role } from '../types/models';
+import type { District, Profile, ProfileUpdate, Role } from '../types/models';
 
 export interface AuthContextValue {
   session: Session | null;
@@ -29,7 +29,9 @@ export interface AuthContextValue {
   verifyEmailCode: (email: string, code: string) => Promise<string | null>;
   signOut: () => Promise<string | null>;
   /** inserts the profiles row for the signed-in user and updates state */
-  createProfile: (role: Role, fullName: string) => Promise<string | null>;
+  createProfile: (role: Role, fullName: string, district: District) => Promise<string | null>;
+  /** updates the signed-in user's own editable profile columns and state; returns an error message or null */
+  updateProfile: (fields: ProfileUpdate) => Promise<string | null>;
 }
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
@@ -165,19 +167,37 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const createProfile = useCallback(
-    async (role: Role, fullName: string): Promise<string | null> => {
+    async (role: Role, fullName: string, district: District): Promise<string | null> => {
       const { data: userData, error: userError } = await supabase.auth.getUser();
       if (userError || !userData.user) return t('auth.notSignedIn');
+      // Only these columns carry an INSERT grant (see the T08 migration).
       const { data, error } = await supabase
         .from('profiles')
-        .insert({ id: userData.user.id, role, full_name: fullName })
+        .insert({ id: userData.user.id, role, full_name: fullName, district })
         .select()
         .single();
-      if (error) return error.message;
+      if (error) return friendlyError(error);
       setProfile(data as Profile);
       return null;
     },
     []
+  );
+
+  const profileId = profile?.id ?? null;
+  const updateProfile = useCallback(
+    async (fields: ProfileUpdate): Promise<string | null> => {
+      if (!profileId) return t('auth.notSignedIn');
+      const { data, error } = await supabase
+        .from('profiles')
+        .update(fields)
+        .eq('id', profileId)
+        .select()
+        .single();
+      if (error) return friendlyError(error);
+      setProfile(data as Profile);
+      return null;
+    },
+    [profileId]
   );
 
   return (
@@ -193,6 +213,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         verifyEmailCode,
         signOut,
         createProfile,
+        updateProfile,
       }}
     >
       {children}
