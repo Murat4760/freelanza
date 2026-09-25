@@ -4,7 +4,6 @@ import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useAuth } from '../../context/AuthContext';
 import { formatDate, formatTime, t } from '../../i18n';
-import { ensureConversation } from '../../lib/conversations';
 import { supabase } from '../../lib/supabase';
 import { colors, fontSizes, radii, spacing } from '../../theme';
 import type { ConversationListItem, ConversationSummary } from '../../types/models';
@@ -65,22 +64,6 @@ function ConversationRow({
   );
 }
 
-async function reconcileFreelancerConversations(freelancerId: string): Promise<void> {
-  // Best-effort: covers the case where the insert in BrowseGigsScreen's
-  // handleInterest failed silently (e.g. offline tap) — no-op if all
-  // matches already have a conversation row (unique constraint + ignoreDuplicates).
-  const { data } = await supabase
-    .from('interests')
-    .select('gig_id, gigs(business_id)')
-    .eq('freelancer_id', freelancerId);
-  const rows = (data ?? []) as unknown as { gig_id: string; gigs: { business_id: string } | null }[];
-  await Promise.all(
-    rows
-      .filter((row) => row.gigs)
-      .map((row) => ensureConversation(row.gig_id, row.gigs!.business_id, freelancerId))
-  );
-}
-
 export default function ConversationsListScreen({ navigation }: Props) {
   const { profile } = useAuth();
   const [items, setItems] = useState<ConversationListItem[]>([]);
@@ -93,10 +76,6 @@ export default function ConversationsListScreen({ navigation }: Props) {
       if (!profile) return;
       if (mode === 'refresh') setRefreshing(true);
       else setLoading(true);
-
-      if (profile.role === 'freelancer') {
-        await reconcileFreelancerConversations(profile.id);
-      }
 
       const { data, error: loadError } = await supabase
         .from('conversation_summaries')

@@ -113,17 +113,13 @@ attacker_call() { curl -s --max-time 15 -H "apikey: $ANON_KEY" -H "Authorization
 anon_call()     { curl -s --max-time 15 -H "apikey: $ANON_KEY" -H "Authorization: Bearer $ANON_KEY" -H "Content-Type: application/json" "$@"; }
 
 echo
-echo "== Setup: freelancer creates the conversation for their real match =="
-CONV_BODY=$(node -e 'process.stdout.write(JSON.stringify({gig_id:process.argv[1],business_id:process.argv[2],freelancer_id:process.argv[3]}))' "$GIG_ID" "$BIZ_ID" "$FREE_ID")
-CONV_RES=$(free_call -X POST "$SUPABASE_URL/rest/v1/conversations" -H "Prefer: return=representation,resolution=ignore-duplicates" -d "$CONV_BODY")
+echo "== Setup: find the conversation the interests trigger opened for the real match =="
+# Since T07 the conversation is created by the AFTER INSERT trigger on
+# interests (and backfilled for older matches) — the client never inserts it.
+CONV_RES=$(free_call "$SUPABASE_URL/rest/v1/conversations?gig_id=eq.$GIG_ID&freelancer_id=eq.$FREE_ID&select=id")
 CONV_ID=$(json_get "$CONV_RES" "0.id")
 if [ -z "$CONV_ID" ]; then
-  # Already exists from a prior run — fetch it.
-  EXISTING=$(free_call "$SUPABASE_URL/rest/v1/conversations?gig_id=eq.$GIG_ID&freelancer_id=eq.$FREE_ID&select=id")
-  CONV_ID=$(json_get "$EXISTING" "0.id")
-fi
-if [ -z "$CONV_ID" ]; then
-  echo "Error: setup failed, could not create/find the test conversation." >&2
+  echo "Error: setup failed, no conversation for the seeded match (is migration 20260925130000 applied?)." >&2
   echo "  response: $CONV_RES" >&2
   exit 1
 fi
@@ -296,6 +292,28 @@ RES=$(free_call -X PATCH "$SUPABASE_URL/rest/v1/reviews?id=eq.$REVIEW_ID" -H "Pr
 LEN=$(json_array_len "$RES"); CODE=$(json_get "$RES" "code")
 [ "$LEN" = "0" ] || [ -n "$CODE" ] && OK=pass || OK=fail
 check "reviews are immutable — even the author cannot edit their own review" "$OK" "response: $RES"
+
+echo
+echo "== Conversation trigger (T07) =="
+
+# 25. The business sees the trigger-created conversation for its gig.
+RES=$(biz_call "$SUPABASE_URL/rest/v1/conversations?id=eq.$CONV_ID&select=id")
+LEN=$(json_array_len "$RES")
+[ "$LEN" = "1" ] && OK=pass || OK=fail
+check "trigger-created conversation is visible to the business (happy path)" "$OK" "response: $RES"
+
+# 26. Even the matched freelancer can no longer insert a conversation directly.
+DIRECT_CONV_BODY=$(node -e 'process.stdout.write(JSON.stringify({gig_id:process.argv[1],business_id:process.argv[2],freelancer_id:process.argv[3]}))' "$GIG_ID" "$BIZ_ID" "$FREE_ID")
+RES=$(free_call -X POST "$SUPABASE_URL/rest/v1/conversations" -H "Prefer: return=representation" -d "$DIRECT_CONV_BODY")
+LEN=$(json_array_len "$RES"); CODE=$(json_get "$RES" "code")
+[ "$LEN" = "0" ] || [ -n "$CODE" ] && OK=pass || OK=fail
+check "clients cannot insert conversations directly (trigger only)" "$OK" "response: $RES"
+
+# 27. No client can call the trigger function as an RPC.
+RES=$(free_call -X POST "$SUPABASE_URL/rest/v1/rpc/create_conversation_for_interest" -d '{}')
+CODE=$(json_get "$RES" "code")
+[ -n "$CODE" ] && OK=pass || OK=fail
+check "trigger function is not callable as an RPC" "$OK" "response: $RES"
 
 echo
 echo "== Summary: $PASS passed, $FAIL failed =="

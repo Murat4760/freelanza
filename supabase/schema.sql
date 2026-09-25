@@ -144,9 +144,9 @@ revoke truncate on public.profiles, public.gigs, public.interests
 -- Tables
 -- ---------------------------------------------------------------------------
 
--- One conversation per freelancer/gig match. Created client-side by the
--- freelancer right after (or lazily reconciled against) an `interests` row —
--- no trigger, same insert-then-check pattern V1 uses everywhere else.
+-- One conversation per freelancer/gig match. Originally created client-side;
+-- since T07 an AFTER INSERT trigger on `interests` creates it (see the
+-- "Conversation trigger" section at the end of this file).
 create table public.conversations (
   id uuid primary key default gen_random_uuid(),
   gig_id uuid references public.gigs(id) not null,
@@ -207,7 +207,8 @@ create index reviews_gig_idx on public.reviews (gig_id);
 -- ---------------------------------------------------------------------------
 
 -- conversations: participants only. Inserted by the freelancer once a
--- matching `interests` row exists for that gig.
+-- matching `interests` row exists for that gig. (T07 replaces this client
+-- insert path with a trigger and drops the policy below — see the end.)
 alter table public.conversations enable row level security;
 
 create policy "conversations_sel_participant" on public.conversations
@@ -483,3 +484,52 @@ alter table public.profiles
 
 alter table public.reviews
   add constraint reviews_comment_length check (comment is null or char_length(comment) <= 2000);
+
+-- ===========================================================================
+-- Conversation trigger (T07)
+-- ===========================================================================
+
+-- T07: conversations are created by the database, not the client.
+--
+-- Before: BrowseGigsScreen called ensureConversation() right after inserting
+-- the interest (best-effort, silently lost when offline), and
+-- ConversationsListScreen re-upserted a conversation for every interest on
+-- every focus of the Messages tab to repair the misses. Now an AFTER INSERT
+-- trigger on interests opens the conversation in the same transaction, so a
+-- match can never exist without its chat.
+
+create or replace function public.create_conversation_for_interest()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  insert into public.conversations (gig_id, business_id, freelancer_id)
+  select new.gig_id, g.business_id, new.freelancer_id
+  from public.gigs g
+  where g.id = new.gig_id
+  on conflict (gig_id, freelancer_id) do nothing;
+  return null;
+end;
+$$;
+
+-- Only ever runs as a trigger; no client needs to call it.
+revoke all on function public.create_conversation_for_interest() from public, anon, authenticated;
+
+create trigger interests_create_conversation
+  after insert on public.interests
+  for each row execute function public.create_conversation_for_interest();
+
+-- Backfill: matches whose client-side insert was lost before this migration.
+insert into public.conversations (gig_id, business_id, freelancer_id)
+select i.gig_id, g.business_id, i.freelancer_id
+from public.interests i
+join public.gigs g on g.id = i.gig_id
+on conflict (gig_id, freelancer_id) do nothing;
+
+-- The app no longer inserts conversations, so the client INSERT path is
+-- dropped rather than kept "because it's harmless": least privilege, and one
+-- less policy to keep in sync with block/delete rules added later.
+drop policy "conversations_ins_freelancer_matched" on public.conversations;
+revoke insert on public.conversations from authenticated;

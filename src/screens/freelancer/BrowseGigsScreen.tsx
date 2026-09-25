@@ -3,7 +3,6 @@ import { FlatList, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { useAuth } from '../../context/AuthContext';
 import { formatDate, t } from '../../i18n';
 import { categoryLabel } from '../../lib/categories';
-import { ensureConversation } from '../../lib/conversations';
 import { supabase } from '../../lib/supabase';
 import { colors, fontSizes, radii, spacing } from '../../theme';
 import type { FeedGig, FeedRow } from '../../types/models';
@@ -128,9 +127,8 @@ export default function BrowseGigsScreen() {
           current.map((item) => (item.id === gig.id ? { ...item, interested: true } : item))
         );
         setError(null);
-        // Best-effort: opens the messaging thread for this match. If this
-        // fails, ConversationsListScreen reconciles it on next load.
-        void ensureConversation(gig.id, gig.business_id, freelancerId);
+        // No client call needed for chat: the interests insert trigger
+        // (20260925130000_conversation_trigger.sql) opens the conversation.
       }
 
       pendingRef.current = null;
