@@ -248,8 +248,9 @@ Status: `[ ]` todo · `[~]` in progress · `[x]` done (SHA) · `[!]` blocked (re
   - `src/components/Seeds.tsx` (burst / bounce / confetti modes, driven by props)
   - The toast system (sonner-native or custom per T04): slides in from the top with a spring. Replace transient `ErrorText` uses with it; keep field validation inline.
   - split (the ErrorText sweep touches every screen, so it waits until the P0 screen work has merged):
-    - [~] **T16a** · needs: T04 · `motion.ts`, `haptics.ts`, `Seeds`, custom toast + host in `App.tsx`
+    - [x] **T16a** · 12fee8a · needs: T04 · `motion.ts`, `haptics.ts`, `Seeds`, custom toast + host in `App.tsx`
     - [ ] **T16b** · needs: T15b, T16a · replace transient `ErrorText` uses with toasts
+    - T16a API (for later tasks): `springs.ui` / `springs.pop` (both carry `mass: 1` — Reanimated 4's default mass is 4, which would make the plan's springs sluggish), `durations.{fast,base,slow}`, `fadeTiming` (uses `ReduceMotion.Never` so the reduced-motion fade isn't snapped to its end); `import * as haptics from '../lib/haptics'` → `tap/select/success/warning/heavy()`; `<Seeds mode="burst|confetti|bounce" trigger={n} onDone count size radius color style />`; `toast.show(msg, { tone, durationMs })`, `toast.error/success/info`, `toast.hide()`.
 
 - [ ] **T17 Gig detail bottom sheet** · needs: T10, T16
   - Tapping a feed card opens a sheet at 60% that can be dragged to 92%, with the backdrop fading to 40%. It shows the full description, district, on-site badge, price, and the business with its rating.
@@ -354,6 +355,7 @@ Already known before the loop starts:
 - T06: enter your email → "Kod gönder" → a 6-digit code arrives → paste or type it, it submits by itself → your tabs (a new address lands on role selection); a wrong code shows red boxes + "Kod yanlış ya da süresi dolmuş"; "Kodu tekrar gönder" appears only after 60 s; "E-postanı değiştir" goes back.
 - T07: as a freelancer tap "İlgileniyorum" on a gig, open Mesajlar → the new chat is already there (pull to refresh once); as the business the same chat shows up in Mesajlar.
 - T08: Profil → "Profili düzenle": set ilçe, bio, `@handle` and "Reels, menü fotoğrafı, reels" → save → Profil shows the ilçe, @handle, bio and two skill chips at once; a handle like "ali veli" shows an inline error; a brand-new sign-up must pick an ilçe before the role cards work.
+- T16a: nothing visible on its own — see T16b (error toasts slide in from the top, tap or swipe up to close) and T18 (seed burst).
 
 ---
 
