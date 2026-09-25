@@ -14,13 +14,6 @@ const en: Record<TranslationKey, string> = {
   'auth.tagline': 'Local gigs, local talent.',
   'auth.emailLabel': 'Email',
   'auth.emailPlaceholder': 'you@example.com',
-  'auth.passwordLabel': 'Password',
-  'auth.passwordPlaceholder': 'At least 6 characters',
-  'auth.logIn': 'Log In',
-  'auth.signUp': 'Sign Up',
-  'auth.switchToSignUp': 'New here? Create an account',
-  'auth.switchToLogIn': 'Already have an account? Log in',
-  'auth.signUpConfirmEmail': 'Account created. Check your email to confirm, then log in.',
   'auth.notSignedIn': 'Not signed in.',
   'role.welcome': 'Welcome to Nar',
   'role.subtitle': "Tell us who you are — you can't change this later in the beta.",
@@ -38,8 +31,6 @@ const en: Record<TranslationKey, string> = {
   'nav.profile': 'Profile',
   'validation.emailRequired': 'Email is required.',
   'validation.emailInvalid': 'Enter a valid email address.',
-  'validation.passwordRequired': 'Password is required.',
-  'validation.passwordTooShort': 'Password must be at least {min} characters.',
   'validation.nameRequired': 'Please enter your full name.',
   'category.webDev': 'Web Development',
   'category.ugcContent': 'UGC / Content Creation',
@@ -134,6 +125,19 @@ const en: Record<TranslationKey, string> = {
 
   // --- auth flow: profile retry + email code sign-in (T05, T06) ---
   'profileLoad.title': "We couldn't load your profile",
+  'auth.emailStepTitle': 'Log in or sign up',
+  'auth.emailStepHint': "We'll email you a 6-digit code to sign you in.",
+  'auth.sendCode': 'Send code',
+  'auth.codeStepTitle': 'Enter the code',
+  'auth.codeSentTo': "We sent a 6-digit code to {email}. If you can't find it, check your spam folder.",
+  'auth.codeLabel': '6-digit code',
+  'auth.verifyCode': 'Verify',
+  'auth.resendCode': 'Resend code',
+  'auth.resendIn': 'You can request a new code in {seconds}s',
+  'auth.codeResent': 'We sent you a new code.',
+  'auth.changeEmail': 'Change email',
+  'auth.codeInvalid': 'That code is wrong or has expired. Try again or request a new one.',
+  'auth.codeRateLimited': "You've asked for a code too often. Wait a bit and try again.",
 
   // --- profile fields + edit profile (T08) ---
 

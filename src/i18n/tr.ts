@@ -13,13 +13,6 @@ const tr = {
   'auth.tagline': 'Mahalleden iş, mahalleden yetenek.',
   'auth.emailLabel': 'E-posta',
   'auth.emailPlaceholder': 'sen@ornek.com',
-  'auth.passwordLabel': 'Şifre',
-  'auth.passwordPlaceholder': 'En az 6 karakter',
-  'auth.logIn': 'Giriş yap',
-  'auth.signUp': 'Kayıt ol',
-  'auth.switchToSignUp': 'Yeni misin? Hesap oluştur',
-  'auth.switchToLogIn': 'Zaten hesabın var mı? Giriş yap',
-  'auth.signUpConfirmEmail': 'Hesabın oluşturuldu. E-postana gelen bağlantıyla onayla, sonra giriş yap.',
   'auth.notSignedIn': 'Giriş yapmamışsın.',
   'role.welcome': "Nar'a hoş geldin",
   'role.subtitle': 'Önce seni tanıyalım — beta sürecinde bunu sonradan değiştiremezsin.',
@@ -37,8 +30,6 @@ const tr = {
   'nav.profile': 'Profil',
   'validation.emailRequired': 'E-posta adresini gir.',
   'validation.emailInvalid': 'Geçerli bir e-posta adresi gir.',
-  'validation.passwordRequired': 'Şifreni gir.',
-  'validation.passwordTooShort': 'Şifren en az {min} karakter olmalı.',
   'validation.nameRequired': 'Adını ve soyadını gir lütfen.',
   'category.webDev': 'Web geliştirme',
   'category.ugcContent': 'UGC / İçerik üretimi',
@@ -133,6 +124,19 @@ const tr = {
 
   // --- auth flow: profile retry + email code sign-in (T05, T06) ---
   'profileLoad.title': 'Profilini yükleyemedik',
+  'auth.emailStepTitle': 'Giriş yap ya da hesap aç',
+  'auth.emailStepHint': 'E-postana 6 haneli bir kod göndereceğiz, şifreye gerek yok.',
+  'auth.sendCode': 'Kod gönder',
+  'auth.codeStepTitle': 'Kodu gir',
+  'auth.codeSentTo': '{email} adresine 6 haneli bir kod gönderdik. Göremiyorsan spam klasörüne de bak.',
+  'auth.codeLabel': '6 haneli kod',
+  'auth.verifyCode': 'Doğrula',
+  'auth.resendCode': 'Kodu tekrar gönder',
+  'auth.resendIn': '{seconds} sn sonra yeni kod isteyebilirsin',
+  'auth.codeResent': 'Yeni bir kod gönderdik.',
+  'auth.changeEmail': 'E-postanı değiştir',
+  'auth.codeInvalid': 'Kod yanlış ya da süresi dolmuş. Tekrar dene ya da yeni kod iste.',
+  'auth.codeRateLimited': 'Çok sık kod istedin. Biraz bekleyip tekrar dene.',
 
   // --- profile fields + edit profile (T08) ---
 

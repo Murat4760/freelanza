@@ -12,12 +12,6 @@ import { friendlyError } from '../lib/errors';
 import { supabase } from '../lib/supabase';
 import type { Profile, Role } from '../types/models';
 
-export interface SignUpResult {
-  error: string | null;
-  /** true when email confirmation is enabled in Supabase and no session was created */
-  needsEmailConfirm: boolean;
-}
-
 export interface AuthContextValue {
   session: Session | null;
   profile: Profile | null;
@@ -29,9 +23,10 @@ export interface AuthContextValue {
   profileError: string | null;
   /** re-runs the profile fetch for the signed-in user */
   retryProfile: () => Promise<void>;
-  signUp: (email: string, password: string) => Promise<SignUpResult>;
-  /** returns an error message, or null on success */
-  signIn: (email: string, password: string) => Promise<string | null>;
+  /** emails a 6-digit sign-in code, creating the account on first use; returns an error message, or null */
+  sendEmailCode: (email: string) => Promise<string | null>;
+  /** checks the code; on success the session reaches the gate via onAuthStateChange */
+  verifyEmailCode: (email: string, code: string) => Promise<string | null>;
   signOut: () => Promise<string | null>;
   /** inserts the profiles row for the signed-in user and updates state */
   createProfile: (role: Role, fullName: string) => Promise<string | null>;
@@ -43,6 +38,25 @@ interface ProfileResult {
   /** null with no error means the user genuinely has no profile row yet */
   profile: Profile | null;
   error: unknown;
+}
+
+function authErrorCode(err: unknown): string {
+  const code = (err as { code?: unknown } | null)?.code;
+  return typeof code === 'string' ? code : '';
+}
+
+function sendCodeError(err: unknown): string {
+  const code = authErrorCode(err);
+  if (code === 'over_email_send_rate_limit') return t('auth.codeRateLimited');
+  if (code === 'email_address_invalid') return t('validation.emailInvalid');
+  return friendlyError(err);
+}
+
+function verifyCodeError(err: unknown): string {
+  // GoTrue answers both a wrong and an expired code with 403 otp_expired.
+  const status = (err as { status?: unknown } | null)?.status;
+  if (authErrorCode(err) === 'otp_expired' || status === 403) return t('auth.codeInvalid');
+  return friendlyError(err);
 }
 
 async function fetchProfile(userId: string): Promise<ProfileResult> {
@@ -129,16 +143,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     applyProfileResult(await fetchProfile(userId));
   }, [applyProfileResult, userId]);
 
-  const signUp = useCallback(async (email: string, password: string): Promise<SignUpResult> => {
-    const { data, error } = await supabase.auth.signUp({ email, password });
-    if (error) return { error: error.message, needsEmailConfirm: false };
-    return { error: null, needsEmailConfirm: !data.session };
+  const sendEmailCode = useCallback(async (email: string): Promise<string | null> => {
+    const { error } = await supabase.auth.signInWithOtp({
+      email,
+      options: { shouldCreateUser: true },
+    });
+    return error ? sendCodeError(error) : null;
   }, []);
 
-  const signIn = useCallback(async (email: string, password: string): Promise<string | null> => {
-    const { error } = await supabase.auth.signInWithPassword({ email, password });
-    return error ? error.message : null;
-  }, []);
+  const verifyEmailCode = useCallback(
+    async (email: string, code: string): Promise<string | null> => {
+      const { error } = await supabase.auth.verifyOtp({ email, token: code, type: 'email' });
+      return error ? verifyCodeError(error) : null;
+    },
+    []
+  );
 
   const signOut = useCallback(async (): Promise<string | null> => {
     const { error } = await supabase.auth.signOut();
@@ -170,8 +189,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         profileLoading,
         profileError,
         retryProfile,
-        signUp,
-        signIn,
+        sendEmailCode,
+        verifyEmailCode,
         signOut,
         createProfile,
       }}
