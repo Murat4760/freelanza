@@ -6,7 +6,9 @@ import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ToastHost } from './src/components/Toast';
 import { AuthProvider } from './src/context/AuthContext';
+import PushHandler from './src/components/PushHandler';
 import RootNavigator from './src/navigation/RootNavigator';
+import { navigationRef } from './src/navigation/navigationRef';
 
 export default function App() {
   return (
@@ -14,9 +16,10 @@ export default function App() {
       <SafeAreaProvider>
         <KeyboardProvider>
           <AuthProvider>
-            <NavigationContainer>
+            <NavigationContainer ref={navigationRef}>
               <RootNavigator />
             </NavigationContainer>
+            <PushHandler />
           </AuthProvider>
           {/* After navigation so toasts draw above every screen. */}
           <ToastHost />

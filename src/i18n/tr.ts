@@ -173,6 +173,13 @@ const tr = {
   'toast.errorLabel': 'Hata: {message}',
 
   // --- push notifications (T14) ---
+  // Only the on-device texts; the push texts themselves are built in Turkish
+  // by supabase/functions/notify.
+  'push.channelName': 'Bildirimler',
+  'push.askTitle': 'Bildirimleri açalım mı?',
+  'push.askBody': 'Yeni bir başvuru ya da mesaj geldiğinde hemen haber verelim.',
+  'push.askLater': 'Şimdi değil',
+  'push.askAllow': 'Bildirimleri aç',
 
   // --- public profile + ratings (T09) ---
 

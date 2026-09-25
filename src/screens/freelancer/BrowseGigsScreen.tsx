@@ -3,6 +3,7 @@ import { FlatList, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { useAuth } from '../../context/AuthContext';
 import { formatDate, t } from '../../i18n';
 import { categoryLabel } from '../../lib/categories';
+import { maybeAskForPush } from '../../lib/push';
 import { supabase } from '../../lib/supabase';
 import { colors, fontSizes, radii, spacing } from '../../theme';
 import type { FeedGig, FeedRow } from '../../types/models';
@@ -129,6 +130,7 @@ export default function BrowseGigsScreen() {
         setError(null);
         // No client call needed for chat: the interests insert trigger
         // (20260925130000_conversation_trigger.sql) opens the conversation.
+        void maybeAskForPush();
       }
 
       pendingRef.current = null;

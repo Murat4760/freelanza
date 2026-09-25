@@ -9,6 +9,7 @@ import React, {
 import type { Session } from '@supabase/supabase-js';
 import { t } from '../i18n';
 import { friendlyError } from '../lib/errors';
+import { unregisterPushAsync } from '../lib/push';
 import { supabase } from '../lib/supabase';
 import type { District, Profile, ProfileUpdate, Role } from '../types/models';
 
@@ -162,6 +163,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const signOut = useCallback(async (): Promise<string | null> => {
+    // Best-effort, while still signed in: this phone stops getting our pushes.
+    await unregisterPushAsync();
     const { error } = await supabase.auth.signOut();
     return error ? friendlyError(error) : null;
   }, []);

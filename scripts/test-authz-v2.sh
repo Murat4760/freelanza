@@ -373,5 +373,72 @@ LEN=$(json_array_len "$RES")
 check "restore the freelancer's original profile fields" "$OK" "response: $RES"
 
 echo
+echo "== Push tokens (T14) =="
+
+# A fake but well-formed Expo token, unique per run. URL-encoded for filters
+# (curl would otherwise treat the [ ] as a glob).
+PUSH_TOKEN="ExponentPushToken[authz-test-$(date +%s)]"
+PUSH_TOKEN_Q=$(node -e 'process.stdout.write(encodeURIComponent(process.argv[1]))' "$PUSH_TOKEN")
+PUSH_BODY=$(node -e 'process.stdout.write(JSON.stringify({p_token:process.argv[1],p_platform:"android"}))' "$PUSH_TOKEN")
+
+# 35. Kerem registers his device token through the RPC (happy path).
+RES=$(free_call -X POST "$SUPABASE_URL/rest/v1/rpc/register_push_token" -d "$PUSH_BODY")
+CODE=$(json_get "$RES" "code")
+[ -z "$CODE" ] && OK=pass || OK=fail
+check "user can register their own push token via register_push_token (happy path)" "$OK" "response: $RES"
+
+# 36. Kerem can read his own token row.
+RES=$(free_call "$SUPABASE_URL/rest/v1/push_tokens?token=eq.$PUSH_TOKEN_Q&select=user_id")
+OWNER=$(json_get "$RES" "0.user_id")
+[ "$OWNER" = "$FREE_ID" ] && OK=pass || OK=fail
+check "user can read their own push token row" "$OK" "response: $RES"
+
+# 37. Another user can't read it, by token or by user id.
+RES=$(attacker_call "$SUPABASE_URL/rest/v1/push_tokens?token=eq.$PUSH_TOKEN_Q&select=token")
+LEN=$(json_array_len "$RES")
+RES2=$(attacker_call "$SUPABASE_URL/rest/v1/push_tokens?user_id=eq.$FREE_ID&select=token")
+LEN2=$(json_array_len "$RES2")
+[ "$LEN" = "0" ] && [ "$LEN2" = "0" ] && OK=pass || OK=fail
+check "another user cannot read someone else's push token" "$OK" "by token: $RES, by user: $RES2"
+
+# 38. Another user can't delete it (RLS filters the DELETE to zero rows) ...
+RES=$(attacker_call -X DELETE "$SUPABASE_URL/rest/v1/push_tokens?token=eq.$PUSH_TOKEN_Q" -H "Prefer: return=representation")
+LEN=$(json_array_len "$RES"); CODE=$(json_get "$RES" "code")
+STILL=$(json_array_len "$(free_call "$SUPABASE_URL/rest/v1/push_tokens?token=eq.$PUSH_TOKEN_Q&select=id")")
+{ [ "$LEN" = "0" ] || [ -n "$CODE" ]; } && [ "$STILL" = "1" ] && OK=pass || OK=fail
+check "another user cannot delete someone else's push token" "$OK" "response: $RES, owner still sees $STILL row(s)"
+
+# 39. ... nor insert a token row in someone else's name.
+FORGED_TOKEN_BODY=$(node -e 'process.stdout.write(JSON.stringify({user_id:process.argv[1],token:"ExponentPushToken[authz-forged-"+Date.now()+"]",platform:"android"}))' "$FREE_ID")
+RES=$(attacker_call -X POST "$SUPABASE_URL/rest/v1/push_tokens" -H "Prefer: return=representation" -d "$FORGED_TOKEN_BODY")
+LEN=$(json_array_len "$RES"); CODE=$(json_get "$RES" "code")
+[ "$LEN" = "0" ] || [ -n "$CODE" ] && OK=pass || OK=fail
+check "a user cannot insert a push token row for someone else" "$OK" "response: $RES"
+
+# 40. Anonymous can't register a token or read the table.
+RES=$(anon_call -X POST "$SUPABASE_URL/rest/v1/rpc/register_push_token" -d "$PUSH_BODY")
+CODE=$(json_get "$RES" "code")
+RES2=$(anon_call "$SUPABASE_URL/rest/v1/push_tokens?select=token")
+LEN2=$(json_array_len "$RES2"); CODE2=$(json_get "$RES2" "code")
+[ -n "$CODE" ] && { [ "$LEN2" = "0" ] || [ -n "$CODE2" ]; } && OK=pass || OK=fail
+check "anonymous cannot register or read push tokens" "$OK" "rpc: $RES, select: $RES2"
+
+# 41. Same phone, next account: when a second account (Sevinc) signs in on the
+# device that holds this token, register_push_token hands the row over to her,
+# so Kerem stops getting pushes on a phone he's no longer signed in on.
+RES=$(attacker_call -X POST "$SUPABASE_URL/rest/v1/rpc/register_push_token" -d "$PUSH_BODY")
+CODE=$(json_get "$RES" "code")
+KEREM_LEN=$(json_array_len "$(free_call "$SUPABASE_URL/rest/v1/push_tokens?token=eq.$PUSH_TOKEN_Q&select=id")")
+NEW_OWNER=$(json_get "$(attacker_call "$SUPABASE_URL/rest/v1/push_tokens?token=eq.$PUSH_TOKEN_Q&select=user_id")" "0.user_id")
+[ -z "$CODE" ] && [ "$KEREM_LEN" = "0" ] && [ "$NEW_OWNER" = "$ATTACKER_ID" ] && OK=pass || OK=fail
+check "a token moves to the account now signed in on that phone" "$OK" "rpc: $RES, previous owner sees $KEREM_LEN row(s), new owner: $NEW_OWNER"
+
+# 42. Sign-out path + cleanup: the owner deletes their own token row.
+RES=$(attacker_call -X DELETE "$SUPABASE_URL/rest/v1/push_tokens?token=eq.$PUSH_TOKEN_Q" -H "Prefer: return=representation")
+LEN=$(json_array_len "$RES")
+[ "$LEN" = "1" ] && OK=pass || OK=fail
+check "owner can delete their own push token (sign-out path)" "$OK" "response: $RES"
+
+echo
 echo "== Summary: $PASS passed, $FAIL failed =="
 [ "$FAIL" -eq 0 ]

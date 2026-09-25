@@ -174,6 +174,13 @@ const en: Record<TranslationKey, string> = {
   'toast.errorLabel': 'Error: {message}',
 
   // --- push notifications (T14) ---
+  // Only the on-device texts; the push texts themselves are built in Turkish
+  // by supabase/functions/notify.
+  'push.channelName': 'Notifications',
+  'push.askTitle': 'Turn on notifications?',
+  'push.askBody': "We'll let you know as soon as a new application or message arrives.",
+  'push.askLater': 'Not now',
+  'push.askAllow': 'Turn on',
 
   // --- public profile + ratings (T09) ---
 

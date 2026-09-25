@@ -7,6 +7,7 @@ import ErrorText from '../../components/ErrorText';
 import TextField from '../../components/TextField';
 import { useAuth } from '../../context/AuthContext';
 import { t } from '../../i18n';
+import { maybeAskForPush } from '../../lib/push';
 import { supabase } from '../../lib/supabase';
 import { colors, spacing } from '../../theme';
 import type { GigCategory } from '../../types/models';
@@ -72,6 +73,7 @@ export default function PostGigScreen({ navigation }: Props) {
     }
     // MyGigs refetches on focus, so the new gig is there when we land back.
     navigation.goBack();
+    void maybeAskForPush();
   };
 
   return (

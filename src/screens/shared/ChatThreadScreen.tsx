@@ -15,6 +15,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useAuth } from '../../context/AuthContext';
 import { formatTime, t } from '../../i18n';
+import { clearOpenConversationId, maybeAskForPush, setOpenConversationId } from '../../lib/push';
 import { supabase } from '../../lib/supabase';
 import { colors, fontSizes, radii, spacing } from '../../theme';
 import type { JobCompletion, Message } from '../../types/models';
@@ -110,6 +111,14 @@ export default function ChatThreadScreen({ route, navigation }: Props) {
     }, [loadCompletionState])
   );
 
+  // While this chat is on screen, its own message pushes don't show a banner.
+  useFocusEffect(
+    useCallback(() => {
+      setOpenConversationId(conversationId);
+      return () => clearOpenConversationId(conversationId);
+    }, [conversationId])
+  );
+
   useEffect(() => {
     const channel = supabase
       .channel(`messages:${conversationId}`)
@@ -151,6 +160,7 @@ export default function ChatThreadScreen({ route, navigation }: Props) {
       setInput(content);
     } else {
       setError(null);
+      void maybeAskForPush();
     }
     setSending(false);
   }, [conversationId, input, myId, sending]);
