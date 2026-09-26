@@ -102,10 +102,6 @@ const tr = {
   'chat.emptyThread': 'Henüz mesaj yok. {name} ile sohbete bir merhabayla başla.',
   'chat.messageLabel': 'Mesaj',
   'chat.messagePlaceholder': 'Mesaj yaz...',
-  'chat.confirmTitle': 'İş tamamlandı olarak işaretlensin mi?',
-  'chat.confirmBody':
-    'Yalnızca iş gerçekten bittiyse onayla. İki taraf da onaylayınca değerlendirme bırakabilirsin.',
-  'chat.confirm': 'Onayla',
   'profile.someone': 'Bir kullanıcı',
   'profile.roleBusiness': 'İşletme sahibi',
   'profile.roleFreelancer': 'Freelancer',
@@ -298,6 +294,9 @@ const tr = {
   // --- chat motion + tab bar (T21, T22, T24) ---
   'chat.typing': '{name} yazıyor',
   'conversations.unreadLabel': '{count} okunmamış mesaj',
+  'chat.holdToComplete': 'Basılı tut, onayla',
+  'chat.holdToCompleteHint':
+    'İşin bittiğini onaylar. İki taraf da onaylayınca değerlendirme bırakabilirsin.',
 
 };
 

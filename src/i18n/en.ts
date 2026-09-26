@@ -104,10 +104,6 @@ const en: Record<TranslationKey, string> = {
   'chat.emptyThread': 'No messages yet — say hello to {name}.',
   'chat.messageLabel': 'Message',
   'chat.messagePlaceholder': 'Message...',
-  'chat.confirmTitle': 'Mark this job complete?',
-  'chat.confirmBody':
-    "Confirm only once the work is actually done. Once both sides confirm, you'll be able to leave a review.",
-  'chat.confirm': 'Confirm',
   'profile.someone': 'Someone',
   'profile.roleBusiness': 'Business Owner',
   'profile.roleFreelancer': 'Freelancer',
@@ -299,6 +295,9 @@ const en: Record<TranslationKey, string> = {
   // --- chat motion + tab bar (T21, T22, T24) ---
   'chat.typing': '{name} is typing',
   'conversations.unreadLabel': '{count} unread messages',
+  'chat.holdToComplete': 'Hold to confirm',
+  'chat.holdToCompleteHint':
+    "Confirms the job is done. Once both sides confirm, you'll be able to leave a review.",
 
 };
 

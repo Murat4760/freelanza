@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, AppState, FlatList, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, AppState, FlatList, StyleSheet, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useFocusEffect } from '@react-navigation/native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useHeaderHeight } from '@react-navigation/elements';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import Animated, {
@@ -28,6 +29,7 @@ import ChatHeaderTitle from '../../components/ChatHeaderTitle';
 import SafetyMenu from '../../components/SafetyMenu';
 import { useBlockState } from '../../lib/blocks';
 import ErrorText from '../../components/ErrorText';
+import HoldToConfirmButton from '../../components/HoldToConfirmButton';
 import LoadingView from '../../components/LoadingView';
 import Seeds from '../../components/Seeds';
 
@@ -46,6 +48,30 @@ function prependIfNew(current: Message[], message: Message): Message[] {
 
 /** T21: a new bubble grows from this scale, out of its tail corner. */
 const BUBBLE_FROM_SCALE = 0.85;
+
+/** T22: set once this device has played a conversation's completion confetti. */
+const CONFETTI_SEEN_KEY = 'nar.completionConfetti.';
+/** T22: the Review button rises this far (px) as it slides in. */
+const REVEAL_RISE_PX = 16;
+
+/** T22: slides its children up into place on mount (or just shows them). */
+function RevealIn({ animate, children }: { animate: boolean; children: React.ReactNode }) {
+  const reduced = useReducedMotion();
+  const [play] = useState(animate);
+  const progress = useSharedValue(play ? 0 : 1);
+
+  useEffect(() => {
+    if (!play) return;
+    progress.value = reduced ? withTiming(1, fadeTiming) : withSpring(1, springs.ui);
+  }, [play, reduced, progress]);
+
+  const animatedStyle = useAnimatedStyle(() => ({
+    opacity: Math.min(1, progress.value),
+    transform: [{ translateY: reduced ? 0 : (1 - progress.value) * REVEAL_RISE_PX }],
+  }));
+
+  return <Animated.View style={animatedStyle}>{children}</Animated.View>;
+}
 
 /**
  * Server rows are the truth, in server order. A local row the fetch didn't
@@ -128,6 +154,7 @@ export default function ChatThreadScreen({ route, navigation }: Props) {
 
   const [completion, setCompletion] = useState<JobCompletion | null>(null);
   const [confirming, setConfirming] = useState(false);
+  const confirmingRef = useRef(false);
   const [alreadyReviewed, setAlreadyReviewed] = useState(false);
 
   const listRef = useRef<FlatList<Message>>(null);
@@ -151,7 +178,6 @@ export default function ChatThreadScreen({ route, navigation }: Props) {
     conversationId,
     myId
   );
-  const [confirmModalVisible, setConfirmModalVisible] = useState(false);
   // T12: either side blocked → no sending (the DB refuses it too).
   const {
     iBlocked,
@@ -166,6 +192,41 @@ export default function ChatThreadScreen({ route, navigation }: Props) {
     },
     [refreshBlock, setBlockState]
   );
+
+  // T22: the one-time completion confetti. 'pending' until both sides have
+  // confirmed and this device has checked whether it already played it here.
+  const [celebration, setCelebration] = useState<'pending' | 'playing' | 'done'>('pending');
+  const revealAnimatedRef = useRef(false);
+  const completedNow = !!completion?.business_confirmed && !!completion?.freelancer_confirmed;
+
+  useEffect(() => {
+    if (!completedNow || celebration !== 'pending') return undefined;
+    if (alreadyReviewed) {
+      setCelebration('done');
+      return undefined;
+    }
+    let active = true;
+    const key = `${CONFETTI_SEEN_KEY}${conversationId}`;
+    void (async () => {
+      let seen = true;
+      try {
+        seen = (await AsyncStorage.getItem(key)) !== null;
+      } catch {
+        // Storage unavailable: skip the show rather than replay it every time.
+      }
+      if (!active) return;
+      setCelebration(seen ? 'done' : 'playing');
+      if (!seen) void AsyncStorage.setItem(key, '1').catch(() => {});
+    })();
+    return () => {
+      active = false;
+    };
+  }, [completedNow, celebration, alreadyReviewed, conversationId]);
+
+  const handleConfettiDone = useCallback(() => {
+    revealAnimatedRef.current = true;
+    setCelebration('done');
+  }, []);
 
   useEffect(() => {
     navigation.setOptions({
@@ -351,6 +412,8 @@ export default function ChatThreadScreen({ route, navigation }: Props) {
   );
 
   const handleConfirmComplete = useCallback(async (): Promise<void> => {
+    if (confirmingRef.current) return;
+    confirmingRef.current = true;
     setConfirming(true);
     const { data, error: rpcError } = await supabase.rpc('confirm_job_complete', {
       p_conversation_id: conversationId,
@@ -360,13 +423,9 @@ export default function ChatThreadScreen({ route, navigation }: Props) {
     } else {
       setCompletion(data as unknown as JobCompletion);
     }
+    confirmingRef.current = false;
     setConfirming(false);
   }, [conversationId]);
-
-  const handleConfirmModalConfirm = useCallback(() => {
-    setConfirmModalVisible(false);
-    void handleConfirmComplete();
-  }, [handleConfirmComplete]);
 
   if (!profile || !myId) return null;
   if (loading) return <LoadingView />;
@@ -400,18 +459,23 @@ export default function ChatThreadScreen({ route, navigation }: Props) {
               <Text style={[styles.completionText, styles.completionRowText]}>
                 {t('chat.completedBoth')}
               </Text>
-              <Button
-                title={t('chat.reviewButton', { name: otherPartyName })}
-                variant="secondary"
-                onPress={() =>
-                  navigation.navigate('ReviewForm', {
-                    conversationId,
-                    gigId: completion!.gig_id,
-                    revieweeId: otherPartyId,
-                    revieweeName: otherPartyName,
-                  })
-                }
-              />
+              {/* T22: after the one-time confetti (or straight away if it already played). */}
+              {celebration === 'done' ? (
+                <RevealIn animate={revealAnimatedRef.current}>
+                  <Button
+                    title={t('chat.reviewButton', { name: otherPartyName })}
+                    variant="secondary"
+                    onPress={() =>
+                      navigation.navigate('ReviewForm', {
+                        conversationId,
+                        gigId: completion!.gig_id,
+                        revieweeId: otherPartyId,
+                        revieweeName: otherPartyName,
+                      })
+                    }
+                  />
+                </RevealIn>
+              ) : null}
             </View>
           )
         ) : myConfirmed ? (
@@ -423,12 +487,12 @@ export default function ChatThreadScreen({ route, navigation }: Props) {
             <Text style={[styles.completionText, styles.completionRowText]}>
               {t('chat.isJobDone')}
             </Text>
-            <Button
-              title={t('chat.markComplete')}
-              variant="secondary"
+            <HoldToConfirmButton
+              title={t('chat.holdToComplete')}
+              accessibilityLabel={t('chat.markComplete')}
+              accessibilityHint={t('chat.holdToCompleteHint')}
               loading={confirming}
-              disabled={confirming}
-              onPress={() => setConfirmModalVisible(true)}
+              onConfirm={() => void handleConfirmComplete()}
             />
           </View>
         )}
@@ -488,35 +552,11 @@ export default function ChatThreadScreen({ route, navigation }: Props) {
         />
       )}
 
-      <Modal
-        visible={confirmModalVisible}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setConfirmModalVisible(false)}
-      >
-        <Pressable
-          style={styles.modalBackdrop}
-          onPress={() => setConfirmModalVisible(false)}
-        >
-          <Pressable style={styles.modalCard} onPress={() => {}}>
-            <Text style={styles.modalTitle}>{t('chat.confirmTitle')}</Text>
-            <Text style={styles.modalBody}>{t('chat.confirmBody')}</Text>
-            <View style={styles.modalActions}>
-              <Button
-                title={t('common.cancel')}
-                variant="secondary"
-                onPress={() => setConfirmModalVisible(false)}
-                style={styles.modalButton}
-              />
-              <Button
-                title={t('chat.confirm')}
-                onPress={handleConfirmModalConfirm}
-                style={styles.modalButton}
-              />
-            </View>
-          </Pressable>
-        </Pressable>
-      </Modal>
+      {celebration === 'playing' ? (
+        <View pointerEvents="none" style={styles.confettiHost}>
+          <Seeds mode="confetti" count={24} playOnMount onDone={handleConfettiDone} />
+        </View>
+      ) : null}
     </KeyboardAvoidingView>
   );
 }
@@ -581,31 +621,13 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
   },
-  modalBackdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(36, 31, 22, 0.5)',
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: spacing.lg,
+  // The confetti's origin (its centre) sits just under the completion bar, so
+  // the seeds are thrown up over it and fall back through the thread.
+  confettiHost: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    height: 360,
   },
-  modalCard: {
-    width: '100%',
-    maxWidth: 400,
-    backgroundColor: colors.card,
-    borderRadius: radii.lg,
-    padding: spacing.lg,
-  },
-  modalTitle: { fontSize: fontSizes.lg, fontWeight: '700', color: colors.text },
-  modalBody: {
-    marginTop: spacing.sm,
-    fontSize: fontSizes.sm,
-    color: colors.textMuted,
-    lineHeight: fontSizes.sm * 1.5,
-  },
-  modalActions: {
-    flexDirection: 'row',
-    gap: spacing.sm,
-    marginTop: spacing.lg,
-  },
-  modalButton: { flex: 1 },
 });
