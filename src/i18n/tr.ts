@@ -113,8 +113,6 @@ const tr = {
   'profile.reviewsReceived': 'Aldığın değerlendirmeler',
   'profile.emptyMessage':
     'İki taraf da bir işin bittiğini onayladığında değerlendirmeler burada görünür.',
-  'review.starLabel.one': '{count} yıldız',
-  'review.starLabel.other': '{count} yıldız',
   'review.title': '{name} ile çalışmak nasıldı?',
   'review.subtitle':
     'Bu değerlendirme güvene dayalı. İki taraf da işin bittiğini onayladı ama bu, ödeme ya da emanet sistemiyle doğrulanmıyor.',
@@ -193,6 +191,11 @@ const tr = {
 
   // --- chat reliability (T15b) ---
   'chat.send': 'Gönder',
+
+  // --- star input + role doors (T23, T25) ---
+  'starInput.label': 'Puanın',
+  'starInput.value': '{max} üzerinden {count} yıldız',
+  'starInput.valueNone': 'Henüz puan vermedin',
 
 };
 

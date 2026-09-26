@@ -114,8 +114,6 @@ const en: Record<TranslationKey, string> = {
   'profile.logOut': 'Log Out',
   'profile.reviewsReceived': 'Reviews received',
   'profile.emptyMessage': 'Reviews show up here once a job is marked complete by both sides.',
-  'review.starLabel.one': '{count} star',
-  'review.starLabel.other': '{count} stars',
   'review.title': 'Rate {name}',
   'review.subtitle':
     "This review is honor-system — both sides confirmed the job is done, but it isn't verified by payment or escrow.",
@@ -194,6 +192,11 @@ const en: Record<TranslationKey, string> = {
 
   // --- chat reliability (T15b) ---
   'chat.send': 'Send',
+
+  // --- star input + role doors (T23, T25) ---
+  'starInput.label': 'Your rating',
+  'starInput.value': '{count} of {max} stars',
+  'starInput.valueNone': 'Not rated yet',
 
 };
 

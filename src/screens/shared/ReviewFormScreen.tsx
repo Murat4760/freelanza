@@ -1,7 +1,6 @@
 import React, { useCallback, useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { useAuth } from '../../context/AuthContext';
 import { t } from '../../i18n';
 import { friendlyError } from '../../lib/errors';
@@ -10,36 +9,13 @@ import { colors, fontSizes, spacing } from '../../theme';
 import type { MessagesStackParamList } from '../../types/navigation';
 import Button from '../../components/Button';
 import ErrorText from '../../components/ErrorText';
+import StarRatingInput from '../../components/StarRatingInput';
 import TextField from '../../components/TextField';
 
 type Props = NativeStackScreenProps<MessagesStackParamList, 'ReviewForm'>;
 
 /** Postgres unique_violation — a review for this conversation already exists. */
 const UNIQUE_VIOLATION = '23505';
-
-function StarPicker({ value, onChange }: { value: number; onChange: (n: number) => void }) {
-  return (
-    <View style={styles.stars}>
-      {[1, 2, 3, 4, 5].map((n) => (
-        <Pressable
-          key={n}
-          accessibilityRole="button"
-          accessibilityLabel={t(n === 1 ? 'review.starLabel.one' : 'review.starLabel.other', {
-            count: n,
-          })}
-          onPress={() => onChange(n)}
-          hitSlop={8}
-        >
-          <Ionicons
-            name={n <= value ? 'star' : 'star-outline'}
-            size={36}
-            color={n <= value ? colors.primary : colors.border}
-          />
-        </Pressable>
-      ))}
-    </View>
-  );
-}
 
 export default function ReviewFormScreen({ route, navigation }: Props) {
   const { conversationId, gigId, revieweeId, revieweeName } = route.params;
@@ -85,7 +61,7 @@ export default function ReviewFormScreen({ route, navigation }: Props) {
       <Text style={styles.title}>{t('review.title', { name: revieweeName })}</Text>
       <Text style={styles.subtitle}>{t('review.subtitle')}</Text>
 
-      <StarPicker value={rating} onChange={setRating} />
+      <StarRatingInput value={rating} onChange={setRating} style={styles.stars} />
 
       <TextField
         label={t('review.commentLabel')}
@@ -118,9 +94,7 @@ const styles = StyleSheet.create({
     lineHeight: fontSizes.sm * 1.5,
   },
   stars: {
-    flexDirection: 'row',
-    gap: spacing.sm,
-    justifyContent: 'center',
+    alignSelf: 'center',
     marginBottom: spacing.lg,
   },
 });
