@@ -8,6 +8,7 @@ import ErrorText from '../../components/ErrorText';
 import LoadingView from '../../components/LoadingView';
 import { formatDate, t } from '../../i18n';
 import { categoryLabel } from '../../lib/categories';
+import { friendlyError } from '../../lib/errors';
 import { supabase } from '../../lib/supabase';
 import { colors, fontSizes, radii, spacing } from '../../theme';
 import type { Gig, InterestRow } from '../../types/models';
@@ -53,12 +54,12 @@ export default function GigDetailScreen({ route }: Props) {
         .order('created_at', { ascending: false }),
     ]);
     if (gigRes.error) {
-      setError(gigRes.error.message);
+      setError(friendlyError(gigRes.error));
       setLoading(false);
       return;
     }
     if (interestRes.error) {
-      setError(interestRes.error.message);
+      setError(friendlyError(interestRes.error));
       setLoading(false);
       return;
     }
@@ -82,7 +83,7 @@ export default function GigDetailScreen({ route }: Props) {
       .select()
       .single();
     if (updateError) {
-      setCloseError(updateError.message);
+      setCloseError(friendlyError(updateError));
     } else {
       setGig(data as unknown as Gig);
     }

@@ -8,6 +8,7 @@ import TextField from '../../components/TextField';
 import { useAuth } from '../../context/AuthContext';
 import { t } from '../../i18n';
 import { maybeAskForPush } from '../../lib/push';
+import { friendlyError } from '../../lib/errors';
 import { supabase } from '../../lib/supabase';
 import { colors, spacing } from '../../theme';
 import type { GigCategory } from '../../types/models';
@@ -68,7 +69,7 @@ export default function PostGigScreen({ navigation }: Props) {
     });
     setSubmitting(false);
     if (error) {
-      setSubmitError(error.message);
+      setSubmitError(friendlyError(error));
       return;
     }
     // MyGigs refetches on focus, so the new gig is there when we land back.

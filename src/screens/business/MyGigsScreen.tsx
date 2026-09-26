@@ -10,6 +10,7 @@ import LoadingView from '../../components/LoadingView';
 import { useAuth } from '../../context/AuthContext';
 import { t } from '../../i18n';
 import { categoryLabel } from '../../lib/categories';
+import { friendlyError } from '../../lib/errors';
 import { supabase } from '../../lib/supabase';
 import { colors, fontSizes, radii, spacing } from '../../theme';
 import type { GigListRow, GigWithInterestCount } from '../../types/models';
@@ -60,7 +61,7 @@ export default function MyGigsScreen({ navigation }: Props) {
       .eq('business_id', businessId)
       .order('created_at', { ascending: false });
     if (fetchError) {
-      setError(fetchError.message);
+      setError(friendlyError(fetchError));
     } else {
       const rows = (data ?? []) as unknown as GigListRow[];
       setGigs(

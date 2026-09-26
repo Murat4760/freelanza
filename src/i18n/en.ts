@@ -193,6 +193,7 @@ const en: Record<TranslationKey, string> = {
   // --- my applications (T11) ---
 
   // --- chat reliability (T15b) ---
+  'chat.send': 'Send',
 
 };
 

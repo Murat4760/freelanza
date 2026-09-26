@@ -1,9 +1,10 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import { FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useAuth } from '../../context/AuthContext';
 import { formatDate, formatTime, t } from '../../i18n';
+import { friendlyError } from '../../lib/errors';
 import { supabase } from '../../lib/supabase';
 import { colors, fontSizes, radii, spacing } from '../../theme';
 import type { ConversationListItem, ConversationSummary } from '../../types/models';
@@ -72,10 +73,12 @@ export default function ConversationsListScreen({ navigation }: Props) {
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(
-    async (mode: 'initial' | 'refresh'): Promise<void> => {
+    async (mode: 'focus' | 'refresh'): Promise<void> => {
       if (!profile) return;
+      // `loading` starts true and the first load clears it. Later focus
+      // refetches stay silent, so coming back from a chat doesn't swap the
+      // list for a spinner and lose the scroll position.
       if (mode === 'refresh') setRefreshing(true);
-      else setLoading(true);
 
       const { data, error: loadError } = await supabase
         .from('conversation_summaries')
@@ -83,7 +86,7 @@ export default function ConversationsListScreen({ navigation }: Props) {
         .order('last_message_at', { ascending: false, nullsFirst: false });
 
       if (loadError) {
-        setError(loadError.message);
+        setError(friendlyError(loadError));
         setLoading(false);
         setRefreshing(false);
         return;
@@ -103,7 +106,7 @@ export default function ConversationsListScreen({ navigation }: Props) {
           .select('id, full_name')
           .in('id', otherIds);
         if (profileError) {
-          setError(profileError.message);
+          setError(friendlyError(profileError));
           setLoading(false);
           setRefreshing(false);
           return;
@@ -130,15 +133,12 @@ export default function ConversationsListScreen({ navigation }: Props) {
     [profile]
   );
 
-  useEffect(() => {
-    void load('initial');
-  }, [load]);
-
-  // Re-fetch on focus so unread counts / new matches show up when returning
-  // from a chat thread or the browse-gigs tab.
+  // Also the initial load: the first focus fires on mount. Re-fetching on
+  // every focus makes unread counts / new matches show up when returning from
+  // a chat thread or the browse-gigs tab.
   useFocusEffect(
     useCallback(() => {
-      void load('initial');
+      void load('focus');
     }, [load])
   );
 

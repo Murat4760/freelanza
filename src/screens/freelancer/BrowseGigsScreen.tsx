@@ -4,6 +4,7 @@ import { useAuth } from '../../context/AuthContext';
 import { formatDate, t } from '../../i18n';
 import { categoryLabel } from '../../lib/categories';
 import { maybeAskForPush } from '../../lib/push';
+import { friendlyError } from '../../lib/errors';
 import { supabase } from '../../lib/supabase';
 import { colors, fontSizes, radii, spacing } from '../../theme';
 import type { FeedGig, FeedRow } from '../../types/models';
@@ -90,7 +91,7 @@ export default function BrowseGigsScreen() {
 
       const failure = feedResult.error ?? interestResult.error;
       if (failure) {
-        setError(failure.message);
+        setError(friendlyError(failure));
       } else {
         const rows = (feedResult.data ?? []) as unknown as FeedRow[];
         const mine = (interestResult.data ?? []) as unknown as { gig_id: string }[];
@@ -122,7 +123,7 @@ export default function BrowseGigsScreen() {
       // A unique violation means this freelancer already tapped Interested
       // (e.g. on another device) — the intended end state either way.
       if (insertError && insertError.code !== UNIQUE_VIOLATION) {
-        setError(insertError.message);
+        setError(friendlyError(insertError));
       } else {
         setGigs((current) =>
           current.map((item) => (item.id === gig.id ? { ...item, interested: true } : item))

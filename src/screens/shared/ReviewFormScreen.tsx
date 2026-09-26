@@ -4,6 +4,7 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useAuth } from '../../context/AuthContext';
 import { t } from '../../i18n';
+import { friendlyError } from '../../lib/errors';
 import { supabase } from '../../lib/supabase';
 import { colors, fontSizes, spacing } from '../../theme';
 import type { MessagesStackParamList } from '../../types/navigation';
@@ -71,7 +72,7 @@ export default function ReviewFormScreen({ route, navigation }: Props) {
     // A unique violation means this review was already submitted (e.g. a
     // retried tap) — the intended end state either way.
     if (insertError && insertError.code !== UNIQUE_VIOLATION) {
-      setError(insertError.message);
+      setError(friendlyError(insertError));
       submittingRef.current = false;
       setSubmitting(false);
       return;

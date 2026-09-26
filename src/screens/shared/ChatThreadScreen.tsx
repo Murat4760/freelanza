@@ -1,31 +1,49 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import {
-  Alert,
-  FlatList,
-  KeyboardAvoidingView,
-  Modal,
-  Platform,
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { Alert, AppState, FlatList, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useFocusEffect } from '@react-navigation/native';
-import Ionicons from '@expo/vector-icons/Ionicons';
+import { useHeaderHeight } from '@react-navigation/elements';
+import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { useAuth } from '../../context/AuthContext';
 import { formatTime, t } from '../../i18n';
 import { clearOpenConversationId, maybeAskForPush, setOpenConversationId } from '../../lib/push';
+import { friendlyError } from '../../lib/errors';
 import { supabase } from '../../lib/supabase';
 import { colors, fontSizes, radii, spacing } from '../../theme';
 import type { JobCompletion, Message } from '../../types/models';
 import type { MessagesStackParamList } from '../../types/navigation';
 import Button from '../../components/Button';
+import ChatInput from '../../components/ChatInput';
 import ErrorText from '../../components/ErrorText';
 import LoadingView from '../../components/LoadingView';
-import TextField from '../../components/TextField';
 
 type Props = NativeStackScreenProps<MessagesStackParamList, 'ChatThread'>;
+
+// realtime-js hands back the existing channel when a topic matches. Reopening
+// this chat right after leaving it would get the old mount's channel while it
+// is still leaving, and subscribe() on that is a silent no-op. A per-mount
+// suffix keeps every subscription on a fresh channel.
+let channelSeq = 0;
+
+/** Newest first (the list is inverted). Skips a message that's already shown. */
+function prependIfNew(current: Message[], message: Message): Message[] {
+  return current.some((m) => m.id === message.id) ? current : [message, ...current];
+}
+
+/**
+ * Server rows are the truth, in server order. A local row the fetch didn't
+ * return is kept only if it arrived (realtime or own send) after the fetch
+ * started: it committed after the fetch's snapshot, so it's newer than every
+ * fetched row and goes on top. A local row that was already shown before the
+ * fetch and is now missing was deleted server-side, so it's dropped.
+ */
+function mergeFetched(current: Message[], fetched: Message[], knownBefore: Set<string>): Message[] {
+  const fetchedIds = new Set(fetched.map((m) => m.id));
+  const arrivedDuringFetch = current.filter(
+    (m) => !fetchedIds.has(m.id) && !knownBefore.has(m.id)
+  );
+  return arrivedDuringFetch.length > 0 ? arrivedDuringFetch.concat(fetched) : fetched;
+}
 
 function Bubble({ message, mine }: { message: Message; mine: boolean }) {
   return (
@@ -44,12 +62,16 @@ export default function ChatThreadScreen({ route, navigation }: Props) {
   const { conversationId, gigTitle, otherPartyId, otherPartyName } = route.params;
   const { profile } = useAuth();
   const myId = profile?.id ?? null;
+  const headerHeight = useHeaderHeight();
 
   const [messages, setMessages] = useState<Message[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [input, setInput] = useState('');
   const [sending, setSending] = useState(false);
+  // Same double-tap guard as BrowseGigsScreen: state alone can't stop a second
+  // tap dispatched before React re-renders.
+  const sendingRef = useRef(false);
 
   const [completion, setCompletion] = useState<JobCompletion | null>(null);
   const [confirming, setConfirming] = useState(false);
@@ -62,22 +84,40 @@ export default function ChatThreadScreen({ route, navigation }: Props) {
     navigation.setOptions({ title: gigTitle });
   }, [navigation, gigTitle]);
 
+  // Mirrors `messages` so a refetch knows which rows were already shown when
+  // it started (see mergeFetched).
+  const messagesRef = useRef<Message[]>([]);
+  useEffect(() => {
+    messagesRef.current = messages;
+  }, [messages]);
+
+  // Mark read only while the thread is really on screen, not from a refetch or
+  // realtime event while another tab or the app switcher is showing.
+  const focusedRef = useRef(false);
+  const markReadIfVisible = useCallback(() => {
+    if (!focusedRef.current || AppState.currentState !== 'active') return;
+    void supabase.rpc('mark_conversation_read', { p_conversation_id: conversationId });
+  }, [conversationId]);
+
+  // `loading` starts true and is only ever cleared: every later refetch (focus,
+  // app foreground, realtime rejoin) is silent and merges into what's shown.
   const loadMessages = useCallback(async (): Promise<void> => {
-    setLoading(true);
+    const knownBefore = new Set(messagesRef.current.map((m) => m.id));
     const { data, error: loadError } = await supabase
       .from('messages')
       .select('*')
       .eq('conversation_id', conversationId)
       .order('created_at', { ascending: false });
     if (loadError) {
-      setError(loadError.message);
+      setError(friendlyError(loadError));
     } else {
-      setMessages((data ?? []) as unknown as Message[]);
+      const fetched = (data ?? []) as unknown as Message[];
+      setMessages((current) => mergeFetched(current, fetched, knownBefore));
       setError(null);
+      markReadIfVisible();
     }
     setLoading(false);
-    void supabase.rpc('mark_conversation_read', { p_conversation_id: conversationId });
-  }, [conversationId]);
+  }, [conversationId, markReadIfVisible]);
 
   const loadCompletionState = useCallback(async (): Promise<void> => {
     if (!myId) return;
@@ -92,16 +132,29 @@ export default function ChatThreadScreen({ route, navigation }: Props) {
     ]);
     const failure = completionRes.error ?? reviewRes.error;
     if (failure) {
-      setError(failure.message);
+      setError(friendlyError(failure));
       return;
     }
     setCompletion((completionRes.data as unknown as JobCompletion) ?? null);
     setAlreadyReviewed(!!reviewRes.data);
   }, [conversationId, myId]);
 
-  useEffect(() => {
-    void loadMessages();
-  }, [loadMessages]);
+  // Refetch whenever the thread gains focus, and whenever the app returns to
+  // the foreground while it's focused: the socket may have dropped meanwhile,
+  // and realtime doesn't replay what it missed.
+  useFocusEffect(
+    useCallback(() => {
+      focusedRef.current = true;
+      void loadMessages();
+      const appStateSub = AppState.addEventListener('change', (state) => {
+        if (state === 'active') void loadMessages();
+      });
+      return () => {
+        focusedRef.current = false;
+        appStateSub.remove();
+      };
+    }, [loadMessages])
+  );
 
   // Refetch on focus (not just mount) so returning from ReviewForm reflects
   // the review that was just submitted.
@@ -120,8 +173,9 @@ export default function ChatThreadScreen({ route, navigation }: Props) {
   );
 
   useEffect(() => {
+    channelSeq += 1;
     const channel = supabase
-      .channel(`messages:${conversationId}`)
+      .channel(`messages:${conversationId}:${channelSeq}`)
       .on(
         'postgres_changes',
         {
@@ -132,38 +186,47 @@ export default function ChatThreadScreen({ route, navigation }: Props) {
         },
         (payload) => {
           const incoming = payload.new as unknown as Message;
-          setMessages((current) =>
-            current.some((m) => m.id === incoming.id) ? current : [incoming, ...current]
-          );
-          if (incoming.sender_id !== myId) {
-            void supabase.rpc('mark_conversation_read', { p_conversation_id: conversationId });
-          }
+          setMessages((current) => prependIfNew(current, incoming));
+          if (incoming.sender_id !== myId) markReadIfVisible();
         }
       )
-      .subscribe();
+      // realtime-js rejoins by itself after a dropped socket and reports
+      // SUBSCRIBED on the first join and on every rejoin. Refetch each time to
+      // pick up inserts made while no subscription was live, including the gap
+      // between the first load and the first join.
+      .subscribe((status) => {
+        if (status === 'SUBSCRIBED') void loadMessages();
+      });
 
     return () => {
       void supabase.removeChannel(channel);
     };
-  }, [conversationId, myId]);
+  }, [conversationId, myId, loadMessages, markReadIfVisible]);
 
   const handleSend = useCallback(async (): Promise<void> => {
     const content = input.trim();
-    if (!content || !myId || sending) return;
+    if (!content || !myId || sendingRef.current) return;
+    sendingRef.current = true;
     setSending(true);
     setInput('');
-    const { error: sendError } = await supabase
+    const { data, error: sendError } = await supabase
       .from('messages')
-      .insert({ conversation_id: conversationId, sender_id: myId, content });
+      .insert({ conversation_id: conversationId, sender_id: myId, content })
+      .select()
+      .single();
     if (sendError) {
-      setError(sendError.message);
+      setError(friendlyError(sendError));
       setInput(content);
     } else {
       setError(null);
+      // Show it now rather than waiting for the realtime echo, which never
+      // comes while the socket is down. The echo is deduped by id.
+      setMessages((current) => prependIfNew(current, data as unknown as Message));
       void maybeAskForPush();
     }
+    sendingRef.current = false;
     setSending(false);
-  }, [conversationId, input, myId, sending]);
+  }, [conversationId, input, myId]);
 
   const handleConfirmComplete = useCallback(async (): Promise<void> => {
     setConfirming(true);
@@ -171,7 +234,7 @@ export default function ChatThreadScreen({ route, navigation }: Props) {
       p_conversation_id: conversationId,
     });
     if (rpcError) {
-      Alert.alert(t('chat.confirmFailedTitle'), rpcError.message);
+      Alert.alert(t('chat.confirmFailedTitle'), friendlyError(rpcError));
     } else {
       setCompletion(data as unknown as JobCompletion);
     }
@@ -193,11 +256,16 @@ export default function ChatThreadScreen({ route, navigation }: Props) {
     : false;
   const bothConfirmed = !!completion?.business_confirmed && !!completion?.freelancer_confirmed;
 
+  // keyboard-controller's view, not RN's: with SDK 54 edge-to-edge (and the
+  // KeyboardProvider) Android doesn't resize the window for the keyboard, so
+  // the padding is computed from the real keyboard height. Its frame is
+  // measured relative to the screen under the native header, hence the header
+  // height as offset; the tab bar below is covered by the frame itself.
   return (
     <KeyboardAvoidingView
       style={styles.screen}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      keyboardVerticalOffset={Platform.OS === 'ios' ? 90 : 0}
+      behavior="padding"
+      keyboardVerticalOffset={headerHeight}
     >
       <View style={styles.completionBar}>
         {bothConfirmed ? (
@@ -262,30 +330,12 @@ export default function ChatThreadScreen({ route, navigation }: Props) {
         }
       />
 
-      <View style={styles.inputBar}>
-        <View style={styles.inputWrap}>
-          <TextField
-            label=""
-            accessibilityLabel={t('chat.messageLabel')}
-            value={input}
-            onChangeText={setInput}
-            placeholder={t('chat.messagePlaceholder')}
-            multiline
-          />
-        </View>
-        <Pressable
-          accessibilityRole="button"
-          style={({ pressed }) => [
-            styles.sendButton,
-            (!input.trim() || sending) && styles.sendButtonDisabled,
-            pressed && styles.sendButtonPressed,
-          ]}
-          onPress={() => void handleSend()}
-          disabled={!input.trim() || sending}
-        >
-          <Ionicons name="arrow-up" size={20} color={colors.primaryText} />
-        </Pressable>
-      </View>
+      <ChatInput
+        value={input}
+        onChangeText={setInput}
+        onSend={() => void handleSend()}
+        sending={sending}
+      />
 
       <Modal
         visible={confirmModalVisible}
@@ -361,26 +411,6 @@ const styles = StyleSheet.create({
   bubbleTextMine: { color: colors.primaryText },
   bubbleTime: { fontSize: 11, color: colors.textMuted, marginTop: spacing.xs, alignSelf: 'flex-end' },
   bubbleTimeMine: { color: colors.primaryText, opacity: 0.8 },
-  inputBar: {
-    flexDirection: 'row',
-    alignItems: 'flex-end',
-    padding: spacing.sm,
-    gap: spacing.sm,
-    borderTopWidth: 1,
-    borderTopColor: colors.border,
-    backgroundColor: colors.bg,
-  },
-  inputWrap: { flex: 1, marginBottom: -spacing.md },
-  sendButton: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: colors.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  sendButtonDisabled: { opacity: 0.4 },
-  sendButtonPressed: { opacity: 0.85 },
   modalBackdrop: {
     flex: 1,
     backgroundColor: 'rgba(36, 31, 22, 0.5)',

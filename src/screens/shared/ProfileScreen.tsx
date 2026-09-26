@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import { FlatList, StyleSheet, Text, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useAuth } from '../../context/AuthContext';
@@ -6,6 +6,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { formatDate, t } from '../../i18n';
 import { districtLabel } from '../../lib/districts';
+import { friendlyError } from '../../lib/errors';
 import { supabase } from '../../lib/supabase';
 import { colors, fontSizes, radii, spacing } from '../../theme';
 import type { ProfileRating, ReviewRow } from '../../types/models';
@@ -85,7 +86,7 @@ export default function ProfileScreen({ navigation }: Props) {
     ]);
     const failure = ratingRes.error ?? reviewsRes.error;
     if (failure) {
-      setError(failure.message);
+      setError(friendlyError(failure));
       return;
     }
     setRating((ratingRes.data as unknown as ProfileRating) ?? null);
@@ -93,10 +94,7 @@ export default function ProfileScreen({ navigation }: Props) {
     setError(null);
   }, [profile]);
 
-  useEffect(() => {
-    void loadReviews();
-  }, [loadReviews]);
-
+  // Also the initial load: the first focus fires on mount.
   useFocusEffect(
     useCallback(() => {
       void loadReviews();

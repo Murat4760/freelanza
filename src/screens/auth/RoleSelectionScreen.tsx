@@ -15,6 +15,7 @@ import DistrictPicker from '../../components/DistrictPicker';
 import ErrorText from '../../components/ErrorText';
 import { useAuth } from '../../context/AuthContext';
 import { t, type TranslationKey } from '../../i18n';
+import { friendlyError } from '../../lib/errors';
 import { districtError, fullNameError } from '../../lib/profileFields';
 import { colors, fontSizes, radii, spacing } from '../../theme';
 import type { District, Role } from '../../types/models';
@@ -37,10 +38,6 @@ const ROLE_OPTIONS: RoleOption[] = [
     subtitleKey: 'role.freelancerSubtitle',
   },
 ];
-
-function messageFrom(err: unknown): string {
-  return err instanceof Error ? err.message : t('common.genericError');
-}
 
 export default function RoleSelectionScreen() {
   const { createProfile } = useAuth();
@@ -67,7 +64,7 @@ export default function RoleSelectionScreen() {
         if (error) setFormError(error);
         // On success the profile row appears in context and the gate moves on.
       } catch (err: unknown) {
-        setFormError(messageFrom(err));
+        setFormError(friendlyError(err));
       } finally {
         setPendingRole(null);
       }
