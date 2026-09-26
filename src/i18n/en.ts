@@ -36,6 +36,9 @@ const en: Record<TranslationKey, string> = {
   'category.ugcContent': 'UGC / Content Creation',
   'category.socialMedia': 'Social Media Management',
   'category.other': 'Other',
+  'category.photography': 'Photography',
+  'category.menuDesign': 'Menu design',
+  'category.videoReels': 'Video & Reels',
   'components.categoryPlaceholder': 'Select a category',
 
   // --- gigs (myGigs, gigDetail, postGig, feed) ---
@@ -187,6 +190,41 @@ const en: Record<TranslationKey, string> = {
   // --- account deletion (T13) ---
 
   // --- gig fields, templates, filters (T10) ---
+  'gigFields.price': '₺{amount}',
+  'gigFields.onsite': 'On-site',
+  'gigFields.remote': 'Remote',
+  'gigTemplate.menuPhoto.title': 'Menu photo shoot (20–25 items)',
+  'gigTemplate.menuPhoto.description':
+    "We're looking for someone to photograph 20–25 items from our menu at our place. We'll use the photos on the menu, on Google and on Instagram. Edited photos within a few days of the shoot is fine.",
+  'gigTemplate.reels.title': '4-Reels pack',
+  'gigTemplate.reels.description':
+    'We want 4 short Instagram Reels: the feel of the place, our best-selling items and prep moments. We shoot at our place; editing, music and the cover image are on you. Each video 15–30 seconds.',
+  'gigTemplate.qrMenu.title': 'QR menu design',
+  'gigTemplate.qrMenu.description':
+    'We want a digital menu that opens from a QR code on the tables and reads well on a phone. We provide the items and prices; you do the design, the QR code and a print-ready table card.',
+  'gigTemplate.googleProfile.title': 'Google Business Profile setup',
+  'gigTemplate.googleProfile.description':
+    'We want to look right on Google Maps. Set up and tidy our business profile: opening hours, category, photos, a link to the menu and the verification steps.',
+  'postGig.templatesLabel': 'Start from a template',
+  'postGig.templatesHint': 'Tap one to fill in the fields. You can change all of them.',
+  'postGig.templateSuggested': 'Suggested price: {price}',
+  'postGig.districtLabel': 'District',
+  'postGig.districtRequired': 'Pick the district the job is in.',
+  'postGig.workplaceLabel': 'Where is the work done?',
+  'postGig.onsiteHint': 'The freelancer comes to your business.',
+  'postGig.remoteHint': "The freelancer works from their own place and doesn't need to come in.",
+  'postGig.priceLabel': 'Price (₺, optional)',
+  'postGig.priceLabelSuggested': 'Price (₺) · suggested price {price}',
+  'postGig.pricePlaceholder': 'e.g. 3500',
+  'postGig.priceTooHigh': 'The price can be at most {max}.',
+  'feed.filterAllCategories': 'All',
+  'feed.filterAllDistricts': 'All districts',
+  'feed.filterCategoryLabel': 'Category filter',
+  'feed.filterDistrictLabel': 'District filter',
+  'feed.ownDistrictLabel': '{district}, your district',
+  'feed.emptyFilteredTitle': 'No gigs match these filters',
+  'feed.emptyFilteredMessage': 'Try another category or district.',
+  'feed.clearFilters': 'Clear filters',
 
   // --- my applications (T11) ---
 

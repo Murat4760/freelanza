@@ -2,7 +2,14 @@
 
 export type Role = 'business' | 'freelancer';
 export type GigStatus = 'open' | 'closed';
-export type GigCategory = 'web_dev' | 'ugc_content' | 'social_media' | 'other';
+export type GigCategory =
+  | 'web_dev'
+  | 'ugc_content'
+  | 'social_media'
+  | 'photography'
+  | 'menu_design'
+  | 'video_reels'
+  | 'other';
 /** Matches the profiles_district_valid CHECK; the ordered list lives in src/lib/districts.ts. */
 export type District =
   | 'Beylikdüzü'
@@ -40,6 +47,12 @@ export interface Gig {
   description: string;
   category: GigCategory;
   budget_note: string | null;
+  /** null only on gigs posted before T10 */
+  district: District | null;
+  /** true = the freelancer works at the business ("Yerinde") */
+  is_onsite: boolean;
+  /** whole Turkish lira, 0–1,000,000; optional and not a payment */
+  price_try: number | null;
   status: GigStatus;
   created_at: string;
 }

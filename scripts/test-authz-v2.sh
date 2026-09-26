@@ -440,5 +440,54 @@ LEN=$(json_array_len "$RES")
 check "owner can delete their own push token (sign-out path)" "$OK" "response: $RES"
 
 echo
+echo "== Happy path + attack tests: gig fields (T10) =="
+
+# Remember the seeded gig's T10 fields so the run leaves it as it found it.
+ORIG_GIG=$(biz_call "$SUPABASE_URL/rest/v1/gigs?id=eq.$GIG_ID&select=district,is_onsite,price_try")
+GIG_RESTORE_BODY=$(node -e 'let a; try { a = JSON.parse(process.argv[1]); } catch { a = []; } process.stdout.write(JSON.stringify(Array.isArray(a) && a[0] ? a[0] : {}))' "$ORIG_GIG")
+
+# 43. The business sets district, on-site and price on its own gig (happy path).
+GIG_FIELDS_BODY=$(node -e 'process.stdout.write(JSON.stringify({district:"Beylikdüzü",is_onsite:false,price_try:3500}))')
+RES=$(biz_call -X PATCH "$SUPABASE_URL/rest/v1/gigs?id=eq.$GIG_ID" -H "Prefer: return=representation" -d "$GIG_FIELDS_BODY")
+[ "$(json_get "$RES" "0.district")" = "Beylikdüzü" ] && [ "$(json_get "$RES" "0.price_try")" = "3500" ] && [ "$(json_get "$RES" "0.is_onsite")" = "false" ] && OK=pass || OK=fail
+check "business can set district, on-site and price on its own gig (happy path)" "$OK" "response: $RES"
+
+# 44. A price above 1,000,000 is rejected by the CHECK constraint.
+RES=$(biz_call -X PATCH "$SUPABASE_URL/rest/v1/gigs?id=eq.$GIG_ID" -H "Prefer: return=representation" -d '{"price_try":1000001}')
+CODE=$(json_get "$RES" "code")
+[ "$CODE" = "23514" ] && OK=pass || OK=fail
+check "a gig price above 1,000,000 is rejected" "$OK" "response: $RES"
+
+# 45. A negative price is rejected.
+RES=$(biz_call -X PATCH "$SUPABASE_URL/rest/v1/gigs?id=eq.$GIG_ID" -H "Prefer: return=representation" -d '{"price_try":-1}')
+CODE=$(json_get "$RES" "code")
+[ "$CODE" = "23514" ] && OK=pass || OK=fail
+check "a negative gig price is rejected" "$OK" "response: $RES"
+
+# 46. A category outside the launch list is rejected.
+RES=$(biz_call -X PATCH "$SUPABASE_URL/rest/v1/gigs?id=eq.$GIG_ID" -H "Prefer: return=representation" -d '{"category":"crypto_trading"}')
+CODE=$(json_get "$RES" "code")
+[ "$CODE" = "23514" ] && OK=pass || OK=fail
+check "a gig category outside the allowed list is rejected" "$OK" "response: $RES"
+
+# 47. A gig district outside the allowed list is rejected.
+RES=$(biz_call -X PATCH "$SUPABASE_URL/rest/v1/gigs?id=eq.$GIG_ID" -H "Prefer: return=representation" -d '{"district":"Atlantis"}')
+CODE=$(json_get "$RES" "code")
+[ "$CODE" = "23514" ] && OK=pass || OK=fail
+check "a gig district outside the allowed list is rejected" "$OK" "response: $RES"
+
+# 48. A freelancer cannot change the price of someone else's gig.
+RES=$(attacker_call -X PATCH "$SUPABASE_URL/rest/v1/gigs?id=eq.$GIG_ID" -H "Prefer: return=representation" -d '{"price_try":1}')
+LEN=$(json_array_len "$RES"); CODE=$(json_get "$RES" "code")
+[ "$LEN" = "0" ] || [ -n "$CODE" ] && OK=pass || OK=fail
+check "user cannot change the price of someone else's gig" "$OK" "response: $RES"
+
+# Put the gig's T10 fields back.
+RES=$(biz_call -X PATCH "$SUPABASE_URL/rest/v1/gigs?id=eq.$GIG_ID" -H "Prefer: return=representation" -d "$GIG_RESTORE_BODY")
+LEN=$(json_array_len "$RES")
+[ "$LEN" = "1" ] && OK=pass || OK=fail
+check "restore the seeded gig's original T10 fields" "$OK" "response: $RES"
+
+echo
 echo "== Summary: $PASS passed, $FAIL failed =="
 [ "$FAIL" -eq 0 ]

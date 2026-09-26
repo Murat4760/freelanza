@@ -1,20 +1,36 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { FlatList, RefreshControl, StyleSheet, Text, View } from 'react-native';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { FlatList, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useAuth } from '../../context/AuthContext';
 import { formatDate, t } from '../../i18n';
-import { categoryLabel } from '../../lib/categories';
 import { maybeAskForPush } from '../../lib/push';
 import { friendlyError } from '../../lib/errors';
+import { CATEGORIES, categoryLabel } from '../../lib/categories';
+import { DISTRICTS, districtLabel } from '../../lib/districts';
 import { supabase } from '../../lib/supabase';
 import { colors, fontSizes, radii, spacing } from '../../theme';
-import type { FeedGig, FeedRow } from '../../types/models';
+import type { District, FeedGig, FeedRow, GigCategory } from '../../types/models';
 import Button from '../../components/Button';
+import Chip from '../../components/Chip';
 import EmptyState from '../../components/EmptyState';
 import ErrorText from '../../components/ErrorText';
+import GigFacts from '../../components/GigFacts';
 import LoadingView from '../../components/LoadingView';
 
 /** Postgres unique_violation — the interest row already exists. */
 const UNIQUE_VIOLATION = '23505';
+
+interface FeedFilters {
+  category: GigCategory | null;
+  district: District | null;
+}
+
+/** Server-side feed filters as an `.match()` object; empty = no filter. */
+function filterMatch({ category, district }: FeedFilters): Record<string, string> {
+  const match: Record<string, string> = {};
+  if (category) match.category = category;
+  if (district) match.district = district;
+  return match;
+}
 
 interface GigCardProps {
   gig: FeedGig;
@@ -29,6 +45,7 @@ function GigCard({ gig, pending, onInterest }: GigCardProps) {
       <Text style={styles.cardMeta}>
         {t('feed.meta', { category: categoryLabel(gig.category), business: gig.business_name })}
       </Text>
+      <GigFacts gig={gig} />
       {gig.budget_note ? (
         <Text style={styles.cardSmall}>{t('feed.budget', { budget: gig.budget_note })}</Text>
       ) : null}
@@ -73,10 +90,22 @@ export default function BrowseGigsScreen() {
   // that gap. (The DB unique constraint is still the real correctness
   // backstop — this only tightens the UX-level guard.)
   const pendingRef = useRef<string | null>(null);
+  // Filters live in state for the chips and in a ref for load(), so load
+  // keeps its [freelancerId] deps. A counter drops out-of-order responses
+  // when chips are tapped quickly.
+  const [filters, setFilters] = useState<FeedFilters>({ category: null, district: null });
+  const filtersRef = useRef<FeedFilters>(filters);
+  const loadRequestRef = useRef(0);
+  const ownDistrict = profile?.district ?? null;
+  const districtOptions = useMemo<readonly District[]>(
+    () => (ownDistrict ? [ownDistrict, ...DISTRICTS.filter((d) => d !== ownDistrict)] : DISTRICTS),
+    [ownDistrict]
+  );
 
   const load = useCallback(
     async (mode: 'initial' | 'refresh'): Promise<void> => {
       if (!freelancerId) return;
+      const requestId = ++loadRequestRef.current;
       if (mode === 'refresh') setRefreshing(true);
       else setLoading(true);
 
@@ -85,9 +114,11 @@ export default function BrowseGigsScreen() {
           .from('gigs')
           .select('*, profiles:business_id(full_name)')
           .eq('status', 'open')
+          .match(filterMatch(filtersRef.current))
           .order('created_at', { ascending: false }),
         supabase.from('interests').select('gig_id').eq('freelancer_id', freelancerId),
       ]);
+      if (requestId !== loadRequestRef.current) return; // a newer load owns the screen
 
       const failure = feedResult.error ?? interestResult.error;
       if (failure) {
@@ -140,6 +171,17 @@ export default function BrowseGigsScreen() {
     [freelancerId]
   );
 
+  const applyFilters = useCallback(
+    (next: FeedFilters): void => {
+      filtersRef.current = next;
+      setFilters(next);
+      void load('refresh');
+    },
+    [load]
+  );
+
+  const filtered = filters.category !== null || filters.district !== null;
+
   if (!profile) return null;
   if (loading) return <LoadingView />;
 
@@ -165,6 +207,52 @@ export default function BrowseGigsScreen() {
           <ErrorText message={error} />
         </View>
       ) : null}
+      <View style={styles.filters}>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.chipRow}
+          accessibilityLabel={t('feed.filterCategoryLabel')}
+        >
+          <Chip
+            label={t('feed.filterAllCategories')}
+            selected={filters.category === null}
+            onPress={() => applyFilters({ ...filters, category: null })}
+          />
+          {CATEGORIES.map((option) => (
+            <Chip
+              key={option.value}
+              label={option.label}
+              selected={filters.category === option.value}
+              onPress={() => applyFilters({ ...filters, category: option.value })}
+            />
+          ))}
+        </ScrollView>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.chipRow}
+          accessibilityLabel={t('feed.filterDistrictLabel')}
+        >
+          <Chip
+            label={t('feed.filterAllDistricts')}
+            selected={filters.district === null}
+            onPress={() => applyFilters({ ...filters, district: null })}
+          />
+          {districtOptions.map((d) => (
+            <Chip
+              key={d}
+              label={districtLabel(d)}
+              icon={d === ownDistrict ? 'location' : undefined}
+              accessibilityLabel={
+                d === ownDistrict ? t('feed.ownDistrictLabel', { district: districtLabel(d) }) : undefined
+              }
+              selected={filters.district === d}
+              onPress={() => applyFilters({ ...filters, district: d })}
+            />
+          ))}
+        </ScrollView>
+      </View>
       <FlatList
         data={gigs}
         keyExtractor={(item) => item.id}
@@ -184,10 +272,19 @@ export default function BrowseGigsScreen() {
         }
         ListEmptyComponent={
           <View style={styles.emptyWrap}>
-            <EmptyState
-              title={t('feed.emptyTitle')}
-              message={t('feed.emptyMessage')}
-            />
+            {filtered ? (
+              <EmptyState
+                title={t('feed.emptyFilteredTitle')}
+                message={t('feed.emptyFilteredMessage')}
+                actionLabel={t('feed.clearFilters')}
+                onAction={() => applyFilters({ category: null, district: null })}
+              />
+            ) : (
+              <EmptyState
+                title={t('feed.emptyTitle')}
+                message={t('feed.emptyMessage')}
+              />
+            )}
           </View>
         }
       />
@@ -198,6 +295,8 @@ export default function BrowseGigsScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
   listContent: { flexGrow: 1, padding: spacing.md },
+  filters: { paddingTop: spacing.sm, gap: spacing.sm },
+  chipRow: { gap: spacing.sm, paddingHorizontal: spacing.md },
   errorBar: { paddingHorizontal: spacing.md, paddingTop: spacing.md },
   emptyWrap: { flexGrow: 1, justifyContent: 'center' },
   card: {

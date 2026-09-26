@@ -35,6 +35,9 @@ const tr = {
   'category.ugcContent': 'UGC / İçerik üretimi',
   'category.socialMedia': 'Sosyal medya yönetimi',
   'category.other': 'Diğer',
+  'category.photography': 'Fotoğraf çekimi',
+  'category.menuDesign': 'Menü tasarımı',
+  'category.videoReels': 'Video & Reels',
   'components.categoryPlaceholder': 'Kategori seç',
 
   // --- gigs (myGigs, gigDetail, postGig, feed) ---
@@ -186,6 +189,41 @@ const tr = {
   // --- account deletion (T13) ---
 
   // --- gig fields, templates, filters (T10) ---
+  'gigFields.price': '{amount} ₺',
+  'gigFields.onsite': 'Yerinde',
+  'gigFields.remote': 'Uzaktan',
+  'gigTemplate.menuPhoto.title': 'Menü fotoğraf çekimi (20–25 ürün)',
+  'gigTemplate.menuPhoto.description':
+    "Menümüzdeki 20–25 ürünün fotoğrafını işletmemizde çekecek birini arıyoruz. Fotoğrafları menüde, Google'da ve Instagram'da kullanacağız. Düzenlenmiş fotoğrafları çekimden sonraki birkaç gün içinde teslim etmen yeterli.",
+  'gigTemplate.reels.title': '4 Reels paketi',
+  'gigTemplate.reels.description':
+    'Instagram için 4 kısa Reels videosu istiyoruz: mekanın havası, öne çıkan ürünlerimiz ve hazırlık anları. Çekim bizim mekanda; kurgu, müzik ve kapak görseli senden. Her video 15–30 saniye olsun.',
+  'gigTemplate.qrMenu.title': 'QR menü tasarımı',
+  'gigTemplate.qrMenu.description':
+    'Masalardaki QR koddan açılan, telefonda rahat okunan bir dijital menü istiyoruz. Ürünler ve fiyatlar bizden; tasarım, QR kod ve masaya koyacağımız kartın baskı dosyası senden.',
+  'gigTemplate.googleProfile.title': 'Google İşletme profili kurulumu',
+  'gigTemplate.googleProfile.description':
+    "Google Haritalar'da düzgün görünmek istiyoruz. İşletme profilimizi kurup düzenlemeni bekliyoruz: çalışma saatleri, kategori, fotoğraflar, menü bağlantısı ve doğrulama adımları.",
+  'postGig.templatesLabel': 'Hazır şablonla başla',
+  'postGig.templatesHint': 'Dokununca alanlar dolar, hepsini istediğin gibi değiştirebilirsin.',
+  'postGig.templateSuggested': 'Önerilen fiyat: {price}',
+  'postGig.districtLabel': 'İlçe',
+  'postGig.districtRequired': 'İşin hangi ilçede olduğunu seç.',
+  'postGig.workplaceLabel': 'İş nerede yapılacak?',
+  'postGig.onsiteHint': 'Freelancer işletmene gelir.',
+  'postGig.remoteHint': 'Freelancer işi kendi yerinden yapar, gelmesi gerekmez.',
+  'postGig.priceLabel': 'Fiyat (₺, isteğe bağlı)',
+  'postGig.priceLabelSuggested': 'Fiyat (₺) · önerilen fiyat {price}',
+  'postGig.pricePlaceholder': 'Örn. 3500',
+  'postGig.priceTooHigh': 'Fiyat en fazla {max} olabilir.',
+  'feed.filterAllCategories': 'Tümü',
+  'feed.filterAllDistricts': 'Tüm ilçeler',
+  'feed.filterCategoryLabel': 'Kategori filtresi',
+  'feed.filterDistrictLabel': 'İlçe filtresi',
+  'feed.ownDistrictLabel': '{district}, senin ilçen',
+  'feed.emptyFilteredTitle': 'Bu filtrelere uyan ilan yok',
+  'feed.emptyFilteredMessage': 'Başka bir kategori ya da ilçe seçmeyi dene.',
+  'feed.clearFilters': 'Filtreleri temizle',
 
   // --- my applications (T11) ---
 

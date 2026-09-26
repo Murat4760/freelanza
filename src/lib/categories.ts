@@ -16,10 +16,16 @@ function option(value: GigCategory, labelKey: TranslationKey): CategoryOption {
   };
 }
 
+// Same values as the gigs_category_valid CHECK. The launch wedge (photos,
+// menus, Reels) comes first: this order drives the post-gig picker and the
+// feed's category chips.
 export const CATEGORIES: CategoryOption[] = [
-  option('web_dev', 'category.webDev'),
+  option('photography', 'category.photography'),
+  option('menu_design', 'category.menuDesign'),
+  option('video_reels', 'category.videoReels'),
   option('ugc_content', 'category.ugcContent'),
   option('social_media', 'category.socialMedia'),
+  option('web_dev', 'category.webDev'),
   option('other', 'category.other'),
 ];
 
