@@ -275,20 +275,23 @@ Status: `[ ]` todo · `[~]` in progress · `[x]` done (SHA) · `[!]` blocked (re
 - [ ] **T20 Skeletons** · needs: T16
   - Card-shaped skeletons with an `expo-linear-gradient` shimmer (1.2 s loop) for the feed, conversations and profile. Keep a spinner only for the initial auth check.
 
-- [ ] **T21 Chat alive** · needs: T15, T16
+- [x] **T21 Chat alive** · needs: T15, T16 · 8b42e0e
+  - typing uses its own broadcast channel `typing:<conversationId>` (the chat channel has a per-mount topic suffix, so both phones would never share it). It's a public broadcast channel: someone who knew a conversation UUID could see *that* someone is typing (no content). Making it private needs Realtime RLS — a later DB change.
   - New bubbles scale in from 0.85 → 1, anchored at the bottom corner on their own side.
   - The send button is dim when the input is empty and springs to primary when there's text. On press: `tap` haptic plus an arrow nudge.
   - Typing indicator: 3 seeds bouncing, driven by Realtime **broadcast** on the conversation channel (throttled 1 per 2 s, hidden after 4 s idle). No DB writes.
   - Rolling-digit unread badge (each digit is a vertical strip that springs to the new value), used in the conversation rows.
 
-- [ ] **T22 Hold-to-confirm + completion confetti** · needs: T16
+- [x] **T22 Hold-to-confirm + completion confetti** · needs: T16 · 6003821
+  - screen readers get an "activate" action that confirms directly; confetti once per conversation per device (AsyncStorage).
   - Replace the Mark-complete modal with a press-and-hold button: the fill sweeps across in 1.2 s, releasing early springs it back, `select` haptics fire at 33% and 66%, and `success` fires at the end.
   - When both sides have confirmed, play a one-time seed confetti (~24 seeds, gravity, 1.2 s), then slide in the "Review X" button.
 
 - [x] **T23 Star rating input** · needs: T16 · 3dc1337
   - Tapped stars pop in sequence (1 → 1.3 → 1, 40 ms stagger), and dragging across the stars sets the value, with a `select` haptic on each change.
 
-- [ ] **T24 Animated tab bar** · needs: T21
+- [x] **T24 Animated tab bar** · needs: T21 · e527f1c
+  - known: while a chat is open, the tab badge can briefly count a message the chat is still marking read; it clears when you leave the chat.
   - A custom `tabBar`: a sliding pill indicator (spring), an icon bounce on the active tab, and a rolling-digit unread badge on the Messages tab.
 
 - [x] **T25 Role selection doors** · needs: T16 · 52a6498
@@ -389,6 +392,9 @@ Already known before the loop starts:
 - T09: business → open a gig → tap an applicant → their profile with "★ 4,8 · 12", Instagram opens, "Mesaj gönder" opens the chat; freelancer → tap a business name on a feed card, and tap the chat header → the other person's profile.
 - T12: in a chat → "…" → Engelle → confirm → the input becomes a notice, the chat disappears from Mesajlar, the other phone can't send; Engeli kaldır restores it; Şikayet et → pick a reason → "Şikayetin bize ulaştı".
 - T13: Profil → Hesabımı sil → type "sil" → button enables → you land on sign-in; signing in with that email creates a fresh empty account (the old one stays banned); others see "Silinmiş kullanıcı" and that user's gigs are gone from the feed.
+- T21: two phones in one chat → typing on A shows three bouncing seeds on B (gone within 4 s of stopping); new bubbles grow from their bottom corner; the send button springs to terracotta with text; the row badge rolls 1→2.
+- T22: hold "Basılı tut, onayla" → fills over 1.2 s with ticks at ⅓ and ⅔; let go early → springs back; hold to the end → buzz + confirm; when the second side confirms → confetti once, then "Değerlendir" slides in; reopening shows no confetti.
+- T24: switching tabs slides the pill and the icon hops; a message from the other phone rolls the Mesajlar badge up within ~1 s; it clears after reading.
 - T15b: open a chat, tap the input → input bar and newest messages sit above the keyboard; airplane mode on, have the other side send two messages, airplane off and come back → both appear once, in order, and the unread badge clears.
 - T23: Değerlendir → tap star 4 → stars 1–4 pop in turn; slide a finger across the row → stars follow with a tick per change; submit still works.
 - T25: new user on role selection → press and hold a card (shrinks) → release: it grows with a terracotta border, the other fades, a tick, Continue slides up; Continue with empty name/ilçe shows inline errors.
