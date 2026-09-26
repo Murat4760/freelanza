@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { BackHandler, StyleSheet, Text, View } from 'react-native';
 import {
   BottomSheetBackdrop,
@@ -12,8 +12,8 @@ import {
 import Animated, { FadeIn, ReduceMotion, useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import Button from './Button';
 import GigFacts from './GigFacts';
+import InterestButton from './InterestButton';
 import { formatDate, t } from '../i18n';
 import { categoryLabel } from '../lib/categories';
 import { durations, springs } from '../motion';
@@ -46,6 +46,58 @@ export interface GigSheetProps {
   onInterest: (gig: FeedGig) => void;
   /** Called once the sheet has fully closed, however it was closed. */
   onDismiss: () => void;
+}
+
+// The footer must keep one component identity: the library renders
+// `footerComponent` as a component type, so a new render function on every
+// prop change would remount the button mid-animation (T18's check pill). The
+// render function is therefore stable and reads the live values from this
+// tiny store instead of from its closure.
+interface FooterState {
+  gig: FeedGig | null;
+  pending: boolean;
+  onInterest: (gig: FeedGig) => void;
+  bottomInset: number;
+}
+
+interface FooterStore {
+  get: () => FooterState;
+  set: (next: FooterState) => void;
+  subscribe: (listener: () => void) => () => void;
+}
+
+function createFooterStore(initial: FooterState): FooterStore {
+  let state = initial;
+  const listeners = new Set<() => void>();
+  return {
+    get: () => state,
+    set: (next) => {
+      state = next;
+      listeners.forEach((listener) => listener());
+    },
+    subscribe: (listener) => {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+  };
+}
+
+function SheetFooterContent({ store }: { store: FooterStore }) {
+  const { gig, pending, onInterest, bottomInset } = useSyncExternalStore(store.subscribe, store.get);
+  return (
+    <View style={[styles.footer, { paddingBottom: spacing.md + bottomInset }]}>
+      {gig ? (
+        <InterestButton
+          key={gig.id}
+          interested={gig.interested}
+          pending={pending}
+          onPress={() => onInterest(gig)}
+        />
+      ) : null}
+    </View>
+  );
 }
 
 const SNAP_POINTS = ['60%', '92%'];
@@ -104,23 +156,20 @@ export default function GigSheet({ gig, rating, pending, onInterest, onDismiss }
     []
   );
 
+  const [footerStore] = useState(() =>
+    createFooterStore({ gig: shown, pending, onInterest, bottomInset: insets.bottom })
+  );
+  useLayoutEffect(() => {
+    footerStore.set({ gig: shown, pending, onInterest, bottomInset: insets.bottom });
+  }, [footerStore, shown, pending, onInterest, insets.bottom]);
+
   const renderFooter = useCallback(
     (props: BottomSheetFooterProps) => (
       <BottomSheetFooter {...props}>
-        <View style={[styles.footer, { paddingBottom: spacing.md + insets.bottom }]}>
-          {shown ? (
-            <Button
-              title={shown.interested ? t('feed.interestedDone') : t('feed.interested')}
-              variant={shown.interested ? 'secondary' : 'primary'}
-              disabled={shown.interested}
-              loading={pending}
-              onPress={() => onInterest(shown)}
-            />
-          ) : null}
-        </View>
+        <SheetFooterContent store={footerStore} />
       </BottomSheetFooter>
     ),
-    [shown, pending, onInterest, insets.bottom]
+    [footerStore]
   );
 
   const ratingLabel =
