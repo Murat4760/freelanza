@@ -239,7 +239,7 @@ Status: `[ ]` todo · `[~]` in progress · `[x]` done (SHA) · `[!]` blocked (re
   - Add a `friendlyError(err)` in `src/lib/errors.ts` that maps common Supabase/Postgres codes (23505, 23514, 42501, network) to Turkish `t()` messages, and use it everywhere `error.message` is shown.
   - split (so feature agents running in parallel can use the helper from day one):
     - [x] **T15a** · 4a8378a · `src/lib/errors.ts` `friendlyError()` + `errors.*` keys (orchestrator)
-    - [~] **T15b** · needs: T04, T05, T06, T07, T08 · everything else in T15: keyboard-controller chat, refetch on focus/AppState, dedupe loads, `ChatInput`, and apply `friendlyError` at every existing `error.message` call site
+    - [x] **T15b** · b95ae5d · needs: T04, T05, T06, T07, T08 · everything else in T15: keyboard-controller chat, refetch on focus/AppState, dedupe loads, `ChatInput`, and apply `friendlyError` at every existing `error.message` call site
 
 ### P3: Premium motion and UX
 
@@ -279,13 +279,14 @@ Status: `[ ]` todo · `[~]` in progress · `[x]` done (SHA) · `[!]` blocked (re
   - Replace the Mark-complete modal with a press-and-hold button: the fill sweeps across in 1.2 s, releasing early springs it back, `select` haptics fire at 33% and 66%, and `success` fires at the end.
   - When both sides have confirmed, play a one-time seed confetti (~24 seeds, gravity, 1.2 s), then slide in the "Review X" button.
 
-- [~] **T23 Star rating input** · needs: T16
+- [x] **T23 Star rating input** · needs: T16 · 3dc1337
   - Tapped stars pop in sequence (1 → 1.3 → 1, 40 ms stagger), and dragging across the stars sets the value, with a `select` haptic on each change.
 
 - [ ] **T24 Animated tab bar** · needs: T21
   - A custom `tabBar`: a sliding pill indicator (spring), an icon bounce on the active tab, and a rolling-digit unread badge on the Messages tab.
 
-- [~] **T25 Role selection doors** · needs: T16
+- [x] **T25 Role selection doors** · needs: T16 · 52a6498
+  - flow change: tapping a card now only chooses the role; the Continue button (which slides up) submits.
   - Press scales the card to 0.97. Once selected, the card grows slightly with a primary border and the other fades to 50%. The Continue button slides up after a choice is made.
 
 - [ ] **T26 Pomegranate pull-to-refresh (feed only)** · needs: T16
@@ -367,6 +368,9 @@ Already known before the loop starts:
 - T07: as a freelancer tap "İlgileniyorum" on a gig, open Mesajlar → the new chat is already there (pull to refresh once); as the business the same chat shows up in Mesajlar.
 - T08: Profil → "Profili düzenle": set ilçe, bio, `@handle` and "Reels, menü fotoğrafı, reels" → save → Profil shows the ilçe, @handle, bio and two skill chips at once; a handle like "ali veli" shows an inline error; a brand-new sign-up must pick an ilçe before the role cards work.
 - T14: phone A (freelancer) taps "İlgileniyorum" → allow notifications → close the app; phone B (business) gets "Yeni başvuru" and tapping it opens that gig; B sends a message → A gets a banner with B's name, tapping opens the chat; with that chat already open on A, no banner.
+- T15b: open a chat, tap the input → input bar and newest messages sit above the keyboard; airplane mode on, have the other side send two messages, airplane off and come back → both appear once, in order, and the unread badge clears.
+- T23: Değerlendir → tap star 4 → stars 1–4 pop in turn; slide a finger across the row → stars follow with a tick per change; submit still works.
+- T25: new user on role selection → press and hold a card (shrinks) → release: it grows with a terracotta border, the other fades, a tick, Continue slides up; Continue with empty name/ilçe shows inline errors.
 - T16a: nothing visible on its own — see T16b (error toasts slide in from the top, tap or swipe up to close) and T18 (seed burst).
 
 ---
