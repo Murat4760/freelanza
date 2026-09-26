@@ -15,9 +15,13 @@ import EmptyState from '../../components/EmptyState';
 import ErrorText from '../../components/ErrorText';
 import GigFacts from '../../components/GigFacts';
 import LoadingView from '../../components/LoadingView';
+import SegmentedControl from '../../components/SegmentedControl';
+import MyApplicationsList from './MyApplicationsList';
 
 /** Postgres unique_violation — the interest row already exists. */
 const UNIQUE_VIOLATION = '23505';
+
+type BrowseView = 'open' | 'applications';
 
 interface FeedFilters {
   category: GigCategory | null;
@@ -96,6 +100,7 @@ export default function BrowseGigsScreen() {
   const [filters, setFilters] = useState<FeedFilters>({ category: null, district: null });
   const filtersRef = useRef<FeedFilters>(filters);
   const loadRequestRef = useRef(0);
+  const [view, setView] = useState<BrowseView>('open');
   const ownDistrict = profile?.district ?? null;
   const districtOptions = useMemo<readonly District[]>(
     () => (ownDistrict ? [ownDistrict, ...DISTRICTS.filter((d) => d !== ownDistrict)] : DISTRICTS),
@@ -183,6 +188,29 @@ export default function BrowseGigsScreen() {
   const filtered = filters.category !== null || filters.district !== null;
 
   if (!profile) return null;
+
+  const viewSwitch = (
+    <View style={styles.viewSwitch}>
+      <SegmentedControl
+        options={[
+          { value: 'open', label: t('browse.tabOpen') },
+          { value: 'applications', label: t('browse.tabApplications') },
+        ]}
+        value={view}
+        onChange={setView}
+      />
+    </View>
+  );
+
+  if (view === 'applications') {
+    return (
+      <View style={styles.screen}>
+        {viewSwitch}
+        <MyApplicationsList freelancerId={profile.id} />
+      </View>
+    );
+  }
+
   if (loading) return <LoadingView />;
 
   if (error && gigs.length === 0) {
@@ -202,6 +230,7 @@ export default function BrowseGigsScreen() {
 
   return (
     <View style={styles.screen}>
+      {viewSwitch}
       {error ? (
         <View style={styles.errorBar}>
           <ErrorText message={error} />
@@ -295,6 +324,7 @@ export default function BrowseGigsScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
   listContent: { flexGrow: 1, padding: spacing.md },
+  viewSwitch: { paddingHorizontal: spacing.md, paddingTop: spacing.md },
   filters: { paddingTop: spacing.sm, gap: spacing.sm },
   chipRow: { gap: spacing.sm, paddingHorizontal: spacing.md },
   errorBar: { paddingHorizontal: spacing.md, paddingTop: spacing.md },

@@ -227,6 +227,14 @@ const en: Record<TranslationKey, string> = {
   'feed.clearFilters': 'Clear filters',
 
   // --- my applications (T11) ---
+  'browse.tabOpen': 'Open gigs',
+  'browse.tabApplications': 'My applications',
+  'myApplications.appliedOn': 'Applied {date}',
+  'myApplications.statusOpen': 'Open',
+  'myApplications.statusClosed': 'Closed',
+  'myApplications.emptyTitle': 'No applications yet',
+  'myApplications.emptyMessage':
+    'Tap "I\'m Interested" on a gig and it shows up here. It stays here even after the gig closes.',
 
   // --- chat reliability (T15b) ---
   'chat.send': 'Send',

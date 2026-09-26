@@ -226,6 +226,14 @@ const tr = {
   'feed.clearFilters': 'Filtreleri temizle',
 
   // --- my applications (T11) ---
+  'browse.tabOpen': 'Açık ilanlar',
+  'browse.tabApplications': 'Başvurularım',
+  'myApplications.appliedOn': '{date} tarihinde başvurdun',
+  'myApplications.statusOpen': 'Açık',
+  'myApplications.statusClosed': 'Kapandı',
+  'myApplications.emptyTitle': 'Henüz başvurun yok',
+  'myApplications.emptyMessage':
+    'Bir ilanda "İlgileniyorum"a dokunduğunda burada görünür. İlan kapansa da listende kalır.',
 
   // --- chat reliability (T15b) ---
   'chat.send': 'Gönder',

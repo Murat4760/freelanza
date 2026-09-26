@@ -489,5 +489,58 @@ LEN=$(json_array_len "$RES")
 check "restore the seeded gig's original T10 fields" "$OK" "response: $RES"
 
 echo
+echo "== My applications: closed gigs visible only to their applicants (T11) =="
+# Seed data: Sevinc (the "attacker" account) applied to Kahve Durağı's winter
+# UGC gig, which is closed; Elvin (not a test account) applied to the closed
+# Butik reels gig. Kerem applied to neither.
+CLOSED_APPLIED_GIG="bdc89ad9-989b-4e92-ba12-8493ed9101f0"
+CLOSED_OTHER_GIG="e0824694-2146-4ea1-a874-b1a3f274e03f"
+
+# 49. A freelancer can read a closed gig they applied to (happy path).
+RES=$(attacker_call "$SUPABASE_URL/rest/v1/gigs?id=eq.$CLOSED_APPLIED_GIG&select=id,status")
+[ "$(json_get "$RES" "0.status")" = "closed" ] && OK=pass || OK=fail
+check "freelancer can read a closed gig they applied to (happy path)" "$OK" "response: $RES"
+
+# 50. The same closed gig stays hidden from a freelancer who didn't apply.
+RES=$(free_call "$SUPABASE_URL/rest/v1/gigs?id=eq.$CLOSED_APPLIED_GIG&select=id")
+LEN=$(json_array_len "$RES")
+[ "$LEN" = "0" ] && OK=pass || OK=fail
+check "freelancer cannot read a closed gig they did not apply to" "$OK" "response: $RES"
+
+# 51. Applying to one closed gig doesn't open up other closed gigs.
+RES=$(attacker_call "$SUPABASE_URL/rest/v1/gigs?id=eq.$CLOSED_OTHER_GIG&select=id")
+LEN=$(json_array_len "$RES")
+[ "$LEN" = "0" ] && OK=pass || OK=fail
+check "an applicant cannot read other closed gigs they did not apply to" "$OK" "response: $RES"
+
+# 52. The applications query (interests -> gigs embed) returns the closed gig.
+RES=$(attacker_call "$SUPABASE_URL/rest/v1/interests?freelancer_id=eq.$ATTACKER_ID&gig_id=eq.$CLOSED_APPLIED_GIG&select=id,gigs(id,status)")
+[ "$(json_get "$RES" "0.gigs.status")" = "closed" ] && OK=pass || OK=fail
+check "my-applications query embeds the closed gig (happy path)" "$OK" "response: $RES"
+
+# 53. The new path exposes no other freelancer's interests: Kerem sees no interests on the closed gig.
+RES=$(free_call "$SUPABASE_URL/rest/v1/interests?gig_id=eq.$CLOSED_APPLIED_GIG&select=id")
+LEN=$(json_array_len "$RES")
+[ "$LEN" = "0" ] && OK=pass || OK=fail
+check "other freelancers' interests stay hidden" "$OK" "response: $RES"
+
+# 54. The helper only answers for the caller: Kerem asking about Sevinc's gig gets false.
+RES=$(free_call -X POST "$SUPABASE_URL/rest/v1/rpc/has_applied_to_gig" -d "$(node -e 'process.stdout.write(JSON.stringify({p_gig_id:process.argv[1]}))' "$CLOSED_APPLIED_GIG")")
+[ "$RES" = "false" ] && OK=pass || OK=fail
+check "has_applied_to_gig reveals nothing about other freelancers" "$OK" "response: $RES"
+
+# 55. Anonymous cannot call the helper at all.
+RES=$(anon_call -X POST "$SUPABASE_URL/rest/v1/rpc/has_applied_to_gig" -d "$(node -e 'process.stdout.write(JSON.stringify({p_gig_id:process.argv[1]}))' "$CLOSED_APPLIED_GIG")")
+CODE=$(json_get "$RES" "code")
+[ -n "$CODE" ] && OK=pass || OK=fail
+check "anonymous cannot call has_applied_to_gig" "$OK" "response: $RES"
+
+# 56. Reading a closed gig doesn't let the applicant reopen it.
+RES=$(attacker_call -X PATCH "$SUPABASE_URL/rest/v1/gigs?id=eq.$CLOSED_APPLIED_GIG" -H "Prefer: return=representation" -d '{"status":"open"}')
+LEN=$(json_array_len "$RES"); CODE=$(json_get "$RES" "code")
+[ "$LEN" = "0" ] || [ -n "$CODE" ] && OK=pass || OK=fail
+check "an applicant cannot update a closed gig they can read" "$OK" "response: $RES"
+
+echo
 echo "== Summary: $PASS passed, $FAIL failed =="
 [ "$FAIL" -eq 0 ]

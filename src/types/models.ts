@@ -168,3 +168,16 @@ export interface ConversationListItem extends ConversationSummary {
   other_party_id: string;
   other_party_name: string;
 }
+
+// --- T11: my applications ----------------------------------------------------
+
+/**
+ * interests.select('id, created_at, gigs(*, profiles:business_id(full_name))')
+ * — the freelancer's own applications. `gigs` is null only if the gig isn't
+ * readable (e.g. before migration 20260925130400 is applied, for closed gigs).
+ */
+export interface ApplicationRow {
+  id: string;
+  created_at: string;
+  gigs: FeedRow | null;
+}
