@@ -190,7 +190,8 @@ Status: `[ ]` todo · `[~]` in progress · `[x]` done (SHA) · `[!]` blocked (re
   - Show the rating inline ("★ 4.8 · 12") in the interest rows, on the feed card (business rating) and in the chat header, using the `profile_ratings` view.
   - Add a "Mesaj gönder" (send message) button that finds the conversation for (gig, freelancer) and navigates across tabs to `MessagesTab` → `ChatThread`.
 
-- [~] **T10 Gig fields, categories, templates, filters** · needs: T08
+- [x] **T10 Gig fields, categories, templates, filters** · needs: T08 · f545f99
+  - suggested prices: menu shoot 3.500 ₺, 4 Reels 5.000 ₺, QR menu 2.500 ₺, Google İşletme profili 1.500 ₺ (labelled "Önerilen fiyat"). The migration first maps any non-launch category (only possible via a hand-made API call) to `other`, so the CHECK can't fail on live data.
   - Migration on `gigs`:
     - A CHECK on `category` in `web_dev, ugc_content, social_media, photography, menu_design, video_reels, other`
     - `district` (same list as T08)
@@ -205,7 +206,8 @@ Status: `[ ]` todo · `[~]` in progress · `[x]` done (SHA) · `[!]` blocked (re
     - Label prices as suggestions.
   - Feed: category chips + a district filter, with the user's own district first. Cards show district, the on-site badge and the price.
 
-- [~] **T11 My applications** · needs: T10
+- [x] **T11 My applications** · needs: T10 · d65d22f
+  - SELECT path: a new read-only policy `gigs_sel_applied` via a small `SECURITY DEFINER` helper `has_applied_to_gig()` that only checks the caller's own application (an inline `exists` recursed through the `interests` policy; a `security_invoker` view would still hide closed gigs). Side effect: a freelancer's chat for a gig closed after they applied now stays in Mesajlar (marked closed) instead of vanishing.
   - A segmented control on BrowseGigs: "Açık işler / Başvurularım" (open gigs / my applications). The applications view includes closed gigs I applied to (this needs a SELECT path: an RLS tweak or a `security_invoker` view joining `interests` → `gigs` for the caller; choose whichever is least permissive).
 
 - [~] **T12 Report + block** · needs: T09
@@ -344,6 +346,9 @@ Already known before the loop starts:
 - [ ] Firebase → Project settings → Service accounts → Generate new private key → `npx eas-cli@latest credentials` → Android → Google Service Account → **FCM V1** → upload that JSON. (This one **is** a secret — never commit it.)
 - [ ] Rebuild the dev client after adding `googleServicesFile` (native change): `npx eas-cli@latest build --profile development -p android`.
 
+**T10 + T11**
+- [ ] Apply `20260925130300_gig_fields.sql`, then `20260925130400_my_applications.sql`, **before** installing a build with T10 (posting a gig now sends `district`, `is_onsite`, `price_try`). If you see "column not found", run `notify pgrst, 'reload schema';`.
+
 **T07**
 - [ ] Apply `20260925130000_conversation_trigger.sql` (it also backfills conversations for every existing interest).
 
@@ -368,6 +373,8 @@ Already known before the loop starts:
 - T07: as a freelancer tap "İlgileniyorum" on a gig, open Mesajlar → the new chat is already there (pull to refresh once); as the business the same chat shows up in Mesajlar.
 - T08: Profil → "Profili düzenle": set ilçe, bio, `@handle` and "Reels, menü fotoğrafı, reels" → save → Profil shows the ilçe, @handle, bio and two skill chips at once; a handle like "ali veli" shows an inline error; a brand-new sign-up must pick an ilçe before the role cards work.
 - T14: phone A (freelancer) taps "İlgileniyorum" → allow notifications → close the app; phone B (business) gets "Yeni başvuru" and tapping it opens that gig; B sends a message → A gets a banner with B's name, tapping opens the chat; with that chat already open on A, no banner.
+- T10: business → İlan ver → tap "Menü fotoğraf çekimi" → title, description, Fotoğraf çekimi, Yerinde and 3500 fill in ("Önerilen fiyat: 3.500 ₺"); post it; freelancer → İlanlar → the card shows Yerinde · ilçe · 3.500 ₺; category + ilçe chips filter; an empty combination offers "Filtreleri temizle".
+- T11: freelancer → İlgileniyorum → Başvurularım lists it as Açık with the apply date; business closes it → pull to refresh → still listed as Kapandı, chat still in Mesajlar.
 - T15b: open a chat, tap the input → input bar and newest messages sit above the keyboard; airplane mode on, have the other side send two messages, airplane off and come back → both appear once, in order, and the unread badge clears.
 - T23: Değerlendir → tap star 4 → stars 1–4 pop in turn; slide a finger across the row → stars follow with a tick per change; submit still works.
 - T25: new user on role selection → press and hold a card (shrinks) → release: it grows with a terracotta border, the other fades, a tick, Continue slides up; Continue with empty name/ilçe shows inline errors.
