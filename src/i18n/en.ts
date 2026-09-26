@@ -299,6 +299,13 @@ const en: Record<TranslationKey, string> = {
   'chat.holdToCompleteHint':
     "Confirms the job is done. Once both sides confirm, you'll be able to leave a review.",
 
+  // --- feed motion (T17, T18, T26, T27) ---
+  'feed.details': 'Details',
+  'feed.cardHint': 'Opens the full description and the apply button',
+  'gigSheet.a11yLabel': 'Gig details',
+  'gigSheet.descriptionTitle': 'Description',
+  'gigSheet.rating': '★ {average} · {count}',
+
 };
 
 export default en;

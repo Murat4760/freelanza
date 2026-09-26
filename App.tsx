@@ -1,6 +1,7 @@
 import React from 'react';
 import { StatusBar } from 'expo-status-bar';
 import { NavigationContainer } from '@react-navigation/native';
+import { BottomSheetModalProvider } from '@gorhom/bottom-sheet';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -17,7 +18,10 @@ export default function App() {
         <KeyboardProvider>
           <AuthProvider>
             <NavigationContainer ref={navigationRef}>
-              <RootNavigator />
+              {/* Sheets (T17) draw above the tab bar, inside navigation context. */}
+              <BottomSheetModalProvider>
+                <RootNavigator />
+              </BottomSheetModalProvider>
             </NavigationContainer>
             <PushHandler />
           </AuthProvider>

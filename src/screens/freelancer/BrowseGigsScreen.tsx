@@ -1,6 +1,15 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { useFocusEffect } from '@react-navigation/native';
+import Animated, {
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withSpring,
+  withTiming,
+} from 'react-native-reanimated';
 import { useAuth } from '../../context/AuthContext';
 import { formatDate, t } from '../../i18n';
 import { maybeAskForPush } from '../../lib/push';
@@ -9,16 +18,20 @@ import { CATEGORIES, categoryLabel } from '../../lib/categories';
 import { DISTRICTS, districtLabel } from '../../lib/districts';
 import { useRatings } from '../../lib/ratings';
 import { supabase } from '../../lib/supabase';
+import { durations, fadeTiming, springs } from '../../motion';
 import { colors, fontSizes, radii, spacing } from '../../theme';
 import type { District, FeedGig, FeedRow, GigCategory, ProfileRating } from '../../types/models';
 import type { BrowseStackParamList } from '../../types/navigation';
+import Badge from '../../components/Badge';
 import Button from '../../components/Button';
 import Chip from '../../components/Chip';
 import EmptyState from '../../components/EmptyState';
 import ErrorText from '../../components/ErrorText';
 import GigFacts from '../../components/GigFacts';
+import GigSheet from '../../components/GigSheet';
 import LoadingView from '../../components/LoadingView';
 import SegmentedControl from '../../components/SegmentedControl';
+import { toast } from '../../components/Toast';
 import MyApplicationsList from './MyApplicationsList';
 import { RatingInline } from '../../components/Stars';
 
@@ -44,15 +57,42 @@ function filterMatch({ category, district }: FeedFilters): Record<string, string
 
 interface GigCardProps {
   gig: FeedGig;
-  pending: boolean;
-  onInterest: (gig: FeedGig) => void;
+  onOpen: (gig: FeedGig) => void;
   businessRating: ProfileRating | undefined;
   onOpenBusiness: (businessId: string) => void;
 }
 
-function GigCard({ gig, pending, onInterest, businessRating, onOpenBusiness }: GigCardProps) {
+const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
+const CARD_PRESSED_SCALE = 0.97;
+const CARD_PRESSED_OPACITY = 0.85;
+const pressFade = { ...fadeTiming, duration: durations.fast };
+
+// The whole card opens the detail sheet (T17), where the Interested button
+// lives. Pressed, it springs down to 0.97; reduced motion dims it instead.
+function GigCard({ gig, onOpen, businessRating, onOpenBusiness }: GigCardProps) {
+  const reduced = useReducedMotion();
+  const pressed = useSharedValue(0);
+  const pressStyle = useAnimatedStyle(() =>
+    reduced
+      ? { opacity: 1 - (1 - CARD_PRESSED_OPACITY) * pressed.value }
+      : { transform: [{ scale: 1 - (1 - CARD_PRESSED_SCALE) * pressed.value }] }
+  );
+  const animatePress = useCallback(
+    (to: number) => {
+      pressed.value = reduced ? withTiming(to, pressFade) : withSpring(to, springs.ui);
+    },
+    [pressed, reduced]
+  );
+
   return (
-    <View style={styles.card}>
+    <AnimatedPressable
+      accessibilityRole="button"
+      accessibilityHint={t('feed.cardHint')}
+      onPress={() => onOpen(gig)}
+      onPressIn={() => animatePress(1)}
+      onPressOut={() => animatePress(0)}
+      style={[styles.card, pressStyle]}
+    >
       <Text style={styles.cardTitle}>{gig.title}</Text>
       <Pressable
         accessibilityRole="button"
@@ -72,15 +112,17 @@ function GigCard({ gig, pending, onInterest, businessRating, onOpenBusiness }: G
       <Text style={styles.cardSmall}>
         {t('feed.postedOn', { date: formatDate(gig.created_at) })}
       </Text>
-      <Button
-        title={gig.interested ? t('feed.interestedDone') : t('feed.interested')}
-        variant={gig.interested ? 'secondary' : 'primary'}
-        disabled={gig.interested}
-        loading={pending}
-        onPress={() => onInterest(gig)}
-        style={styles.cardAction}
-      />
-    </View>
+      <Text style={styles.cardDescription} numberOfLines={2}>
+        {gig.description}
+      </Text>
+      <View style={styles.cardFooter}>
+        {gig.interested ? <Badge label={t('feed.interestedDone')} tone="open" /> : <View />}
+        <View style={styles.cardMore}>
+          <Text style={styles.cardMoreText}>{t('feed.details')}</Text>
+          <Ionicons name="chevron-forward" size={16} color={colors.primary} />
+        </View>
+      </View>
+    </AnimatedPressable>
   );
 }
 
@@ -117,6 +159,9 @@ export default function BrowseGigsScreen({ navigation }: Props) {
   const filtersRef = useRef<FeedFilters>(filters);
   const loadRequestRef = useRef(0);
   const [view, setView] = useState<BrowseView>('open');
+  // The gig open in the detail sheet. Looked up in `gigs` so the sheet sees
+  // the interested flag flip; cleared by the sheet once it has closed.
+  const [sheetGigId, setSheetGigId] = useState<string | null>(null);
   const ownDistrict = profile?.district ?? null;
   const districtOptions = useMemo<readonly District[]>(
     () => (ownDistrict ? [ownDistrict, ...DISTRICTS.filter((d) => d !== ownDistrict)] : DISTRICTS),
@@ -185,7 +230,8 @@ export default function BrowseGigsScreen({ navigation }: Props) {
       // A unique violation means this freelancer already tapped Interested
       // (e.g. on another device) — the intended end state either way.
       if (insertError && insertError.code !== UNIQUE_VIOLATION) {
-        setError(friendlyError(insertError));
+        // A toast, not the error bar: the bar sits under the open sheet.
+        toast.error(friendlyError(insertError));
       } else {
         setGigs((current) =>
           current.map((item) => (item.id === gig.id ? { ...item, interested: true } : item))
@@ -209,6 +255,23 @@ export default function BrowseGigsScreen({ navigation }: Props) {
       void load('refresh');
     },
     [load]
+  );
+
+  const openSheet = useCallback((gig: FeedGig): void => {
+    setSheetGigId(gig.id);
+  }, []);
+
+  const closeSheet = useCallback((): void => {
+    setSheetGigId(null);
+  }, []);
+
+  // The sheet draws above the tab bar, so close it when the feed loses focus
+  // (e.g. a notification tap switches tabs underneath it).
+  useFocusEffect(useCallback(() => closeSheet, [closeSheet]));
+
+  const sheetGig = useMemo(
+    () => (sheetGigId ? (gigs.find((g) => g.id === sheetGigId) ?? null) : null),
+    [gigs, sheetGigId]
   );
 
   const filtered = filters.category !== null || filters.district !== null;
@@ -314,8 +377,7 @@ export default function BrowseGigsScreen({ navigation }: Props) {
         renderItem={({ item }) => (
           <GigCard
             gig={item}
-            pending={pendingId === item.id}
-            onInterest={handleInterest}
+            onOpen={openSheet}
             businessRating={businessRatings.get(item.business_id)}
             onOpenBusiness={openBusiness}
           />
@@ -349,6 +411,12 @@ export default function BrowseGigsScreen({ navigation }: Props) {
           </View>
         }
       />
+      <GigSheet
+        gig={sheetGig}
+        pending={sheetGig !== null && pendingId === sheetGig.id}
+        onInterest={handleInterest}
+        onDismiss={closeSheet}
+      />
     </View>
   );
 }
@@ -375,7 +443,15 @@ const styles = StyleSheet.create({
   cardMetaPressed: { opacity: 0.7 },
   cardRating: { marginTop: spacing.xs },
   cardSmall: { fontSize: fontSizes.sm, color: colors.textMuted, marginTop: spacing.xs },
-  cardAction: { marginTop: spacing.md },
+  cardDescription: { fontSize: fontSizes.md, color: colors.text, marginTop: spacing.sm },
+  cardFooter: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: spacing.md,
+  },
+  cardMore: { flexDirection: 'row', alignItems: 'center', gap: 2 },
+  cardMoreText: { fontSize: fontSizes.sm, fontWeight: '600', color: colors.primary },
   centered: {
     flex: 1,
     alignItems: 'center',

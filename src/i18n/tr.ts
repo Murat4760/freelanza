@@ -298,6 +298,13 @@ const tr = {
   'chat.holdToCompleteHint':
     'İşin bittiğini onaylar. İki taraf da onaylayınca değerlendirme bırakabilirsin.',
 
+  // --- feed motion (T17, T18, T26, T27) ---
+  'feed.details': 'Ayrıntılar',
+  'feed.cardHint': 'Açıklamanın tamamını ve başvuru butonunu açar',
+  'gigSheet.a11yLabel': 'İlan ayrıntıları',
+  'gigSheet.descriptionTitle': 'Açıklama',
+  'gigSheet.rating': '★ {average} · {count}',
+
 };
 
 export default tr;
