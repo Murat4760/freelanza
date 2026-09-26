@@ -231,6 +231,14 @@ const tr = {
   'safety.blockedNoticeTheirs': 'Bu sohbete artık mesaj gönderemezsin.',
 
   // --- account deletion (T13) ---
+  'deleteAccount.entry': 'Hesabımı sil',
+  'deleteAccount.title': 'Hesabı sil',
+  'deleteAccount.heading': 'Hesabını silmek istediğine emin misin?',
+  'deleteAccount.consequences':
+    'Adın, hakkında yazın, Instagram adın, yeteneklerin ve ilçen silinir; açık ilanların kapanır. Bu hesapla bir daha giriş yapamazsın ve bu işlem geri alınamaz. Karşı tarafın düzgün görünmesi için gönderdiğin mesajlar ve aldığın değerlendirmeler "Silinmiş kullanıcı" adıyla kalır.',
+  'deleteAccount.confirmWord': 'SİL',
+  'deleteAccount.typeToConfirm': 'Onaylamak için {word} yaz',
+  'deleteAccount.submit': 'Hesabımı kalıcı olarak sil',
 
   // --- gig fields, templates, filters (T10) ---
   'gigFields.price': '{amount} ₺',

@@ -1,5 +1,5 @@
 import React, { useCallback, useState } from 'react';
-import { FlatList, StyleSheet, Text, View } from 'react-native';
+import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useAuth } from '../../context/AuthContext';
 import { useFocusEffect } from '@react-navigation/native';
@@ -171,6 +171,15 @@ export default function ProfileScreen({ navigation }: Props) {
           />
         </View>
       }
+      ListFooterComponent={
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => navigation.navigate('DeleteAccount')}
+          style={({ pressed }) => [styles.deleteAccount, pressed && styles.deleteAccountPressed]}
+        >
+          <Text style={styles.deleteAccountText}>{t('deleteAccount.entry')}</Text>
+        </Pressable>
+      }
     />
   );
 }
@@ -261,6 +270,14 @@ const styles = StyleSheet.create({
   },
   ratingText: { fontSize: fontSizes.sm, color: colors.textMuted },
   noRatingText: { fontSize: fontSizes.sm, color: colors.textMuted, marginTop: spacing.sm },
+  deleteAccount: {
+    alignSelf: 'center',
+    marginTop: spacing.xl,
+    paddingVertical: spacing.sm,
+    paddingHorizontal: spacing.md,
+  },
+  deleteAccountPressed: { opacity: 0.6 },
+  deleteAccountText: { fontSize: fontSizes.md, fontWeight: '600', color: colors.danger },
   sectionHeader: {
     marginTop: spacing.lg,
     marginBottom: spacing.sm,

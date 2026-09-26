@@ -50,6 +50,7 @@ export type MessagesStackParamList = {
 export type ProfileStackParamList = {
   Profile: undefined;
   EditProfile: undefined;
+  DeleteAccount: undefined;
 };
 
 export type BusinessTabParamList = {

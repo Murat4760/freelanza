@@ -24,6 +24,7 @@ import PostGigScreen from '../screens/business/PostGigScreen';
 import BrowseGigsScreen from '../screens/freelancer/BrowseGigsScreen';
 import ChatThreadScreen from '../screens/shared/ChatThreadScreen';
 import ConversationsListScreen from '../screens/shared/ConversationsListScreen';
+import DeleteAccountScreen from '../screens/shared/DeleteAccountScreen';
 import EditProfileScreen from '../screens/shared/EditProfileScreen';
 import ProfileScreen from '../screens/shared/ProfileScreen';
 import PublicProfileScreen from '../screens/shared/PublicProfileScreen';
@@ -76,6 +77,11 @@ function ProfileNavigator() {
         name="EditProfile"
         component={EditProfileScreen}
         options={{ title: t('editProfile.title') }}
+      />
+      <ProfileStack.Screen
+        name="DeleteAccount"
+        component={DeleteAccountScreen}
+        options={{ title: t('deleteAccount.title') }}
       />
     </ProfileStack.Navigator>
   );

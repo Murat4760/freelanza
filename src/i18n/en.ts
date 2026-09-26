@@ -232,6 +232,14 @@ const en: Record<TranslationKey, string> = {
   'safety.blockedNoticeTheirs': "You can't send messages in this chat any more.",
 
   // --- account deletion (T13) ---
+  'deleteAccount.entry': 'Delete my account',
+  'deleteAccount.title': 'Delete account',
+  'deleteAccount.heading': 'Delete your account?',
+  'deleteAccount.consequences':
+    'Your name, bio, Instagram handle, skills and district are removed, and your open gigs are closed. You won\'t be able to sign in to this account again, and this can\'t be undone. So the other side\'s chats still make sense, messages you sent and reviews you received stay, shown under the name "Silinmiş kullanıcı" (deleted user).',
+  'deleteAccount.confirmWord': 'DELETE',
+  'deleteAccount.typeToConfirm': 'Type {word} to confirm',
+  'deleteAccount.submit': 'Permanently delete my account',
 
   // --- gig fields, templates, filters (T10) ---
   'gigFields.price': '₺{amount}',
