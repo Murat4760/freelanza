@@ -184,7 +184,8 @@ Status: `[ ]` todo · `[~]` in progress · `[x]` done (SHA) · `[!]` blocked (re
   - Add district to RoleSelection, plus an **Edit profile** screen reachable from Profile.
   - **No phone number anywhere.**
 
-- [~] **T09 Public profile + visible ratings** · needs: T08
+- [x] **T09 Public profile + visible ratings** · needs: T08 · a7668b8
+  - the BrowseGigs tab is now a `BrowseTab` stack (BrowseGigs → PublicProfile); `Stars`/`ReviewItem`/`initials` moved out of ProfileScreen for reuse.
   - Add a `PublicProfileScreen({ userId })`: name, role, district, bio, an Instagram link (`Linking.openURL`), rating, and the reviews list. Reuse the parts of `ProfileScreen`, including `Stars`.
   - Open it from: GigDetail interest rows (make them tappable), the chat header, and the business name on feed cards.
   - Show the rating inline ("★ 4.8 · 12") in the interest rows, on the feed card (business rating) and in the chat header, using the `profile_ratings` view.
@@ -210,14 +211,17 @@ Status: `[ ]` todo · `[~]` in progress · `[x]` done (SHA) · `[!]` blocked (re
   - SELECT path: a new read-only policy `gigs_sel_applied` via a small `SECURITY DEFINER` helper `has_applied_to_gig()` that only checks the caller's own application (an inline `exists` recursed through the `interests` policy; a `security_invoker` view would still hide closed gigs). Side effect: a freelancer's chat for a gig closed after they applied now stays in Mesajlar (marked closed) instead of vanishing.
   - A segmented control on BrowseGigs: "Açık işler / Başvurularım" (open gigs / my applications). The applications view includes closed gigs I applied to (this needs a SELECT path: an RLS tweak or a `security_invoker` view joining `interests` → `gigs` for the caller; choose whichever is least permissive).
 
-- [~] **T12 Report + block** · needs: T09
+- [x] **T12 Report + block** · needs: T09 · 0eb93da (+ schema.sql merge repair in the next commit)
+  - block check is a `SECURITY DEFINER` `is_blocked_with(p_other)` that only answers for pairs including the caller (nobody can probe whether two others blocked each other); `messages_ins_participant` recreated with it. Reports: insert-only into the columns the app sends; a message can be attached only if the reporter can see it and the reported user sent it. Verified on local Postgres both directions + unblock.
   - Migration:
     - `reports` (`reporter_id`, `reported_user_id`, `message_id` nullable, `reason` ≤ 500, `created_at`): insert-own only, **no select for clients**.
     - `blocks` (`blocker_id`, `blocked_id`, unique pair, no self-block): select/insert/delete for your own rows.
     - Update `messages_ins_participant` to deny sending when either side has blocked the other.
   - UI: a "…" menu in the chat header and on the public profile with "Şikayet et" (report, with a reason picker) and "Engelle / Engeli kaldır" (block / unblock). Blocked conversations are hidden from the list.
 
-- [~] **T13 Account deletion** · needs: T08, T12
+- [x] **T13 Account deletion** · needs: T08, T12 · 4b74916
+  - **ban, not delete**: `profiles.id → auth.users` has no ON DELETE and many tables point at `profiles`; deleting the auth user fails with an FK error (confirmed locally). The function anonymizes the profile, sets `deleted_at`, closes open gigs (which removes them from the open-only feed — no feed change needed), deletes push tokens, bans the login ~100 years, rewrites the email to `deleted-<id>@deleted.invalid` (so the person can sign up fresh with their real email later) and revokes sessions. Idempotent.
+  - known gap: an access token issued before deletion stays valid ≤ 1 h; a modified client could edit the blanked profile in that window. Fix later by adding `deleted_at is null` to `profiles_upd_own`.
   - Edge Function `supabase/functions/delete-account` that verifies the caller's JWT and uses `service_role` from env. Steps: anonymize the profile (`full_name = 'Silinmiş kullanıcı'`, clear bio/instagram/skills, set `deleted_at`), close their open gigs, delete their push tokens (after T14, or guard it), then delete or ban the auth user so they can't log back in. **FKs must not break**, so check whether deleting the auth user is blocked by `profiles.id → auth.users`; if it is, ban instead, and explain.
   - UI: "Hesabımı sil" (delete my account) in Profile with a typed confirm (the user types "SİL").
   - Hide `deleted_at` users' gigs from the feed.
@@ -349,6 +353,13 @@ Already known before the loop starts:
 **T10 + T11**
 - [ ] Apply `20260925130300_gig_fields.sql`, then `20260925130400_my_applications.sql`, **before** installing a build with T10 (posting a gig now sends `district`, `is_onsite`, `price_try`). If you see "column not found", run `notify pgrst, 'reload schema';`.
 
+**T12**
+- [ ] Apply `20260925130500_reports_blocks.sql`. Read reports in Dashboard → Table Editor → `reports` (clients can't read them).
+
+**T13 (account deletion — Play blocker)**
+- [ ] `npx supabase functions deploy delete-account` (keep "Verify JWT" ON; it only needs the keys Supabase injects automatically).
+- [ ] Publish a public account-deletion web page and put its URL in Play Console → App content → Data safety → Account deletion.
+
 **T07**
 - [ ] Apply `20260925130000_conversation_trigger.sql` (it also backfills conversations for every existing interest).
 
@@ -375,6 +386,9 @@ Already known before the loop starts:
 - T14: phone A (freelancer) taps "İlgileniyorum" → allow notifications → close the app; phone B (business) gets "Yeni başvuru" and tapping it opens that gig; B sends a message → A gets a banner with B's name, tapping opens the chat; with that chat already open on A, no banner.
 - T10: business → İlan ver → tap "Menü fotoğraf çekimi" → title, description, Fotoğraf çekimi, Yerinde and 3500 fill in ("Önerilen fiyat: 3.500 ₺"); post it; freelancer → İlanlar → the card shows Yerinde · ilçe · 3.500 ₺; category + ilçe chips filter; an empty combination offers "Filtreleri temizle".
 - T11: freelancer → İlgileniyorum → Başvurularım lists it as Açık with the apply date; business closes it → pull to refresh → still listed as Kapandı, chat still in Mesajlar.
+- T09: business → open a gig → tap an applicant → their profile with "★ 4,8 · 12", Instagram opens, "Mesaj gönder" opens the chat; freelancer → tap a business name on a feed card, and tap the chat header → the other person's profile.
+- T12: in a chat → "…" → Engelle → confirm → the input becomes a notice, the chat disappears from Mesajlar, the other phone can't send; Engeli kaldır restores it; Şikayet et → pick a reason → "Şikayetin bize ulaştı".
+- T13: Profil → Hesabımı sil → type "sil" → button enables → you land on sign-in; signing in with that email creates a fresh empty account (the old one stays banned); others see "Silinmiş kullanıcı" and that user's gigs are gone from the feed.
 - T15b: open a chat, tap the input → input bar and newest messages sit above the keyboard; airplane mode on, have the other side send two messages, airplane off and come back → both appear once, in order, and the unread badge clears.
 - T23: Değerlendir → tap star 4 → stars 1–4 pop in turn; slide a finger across the row → stars follow with a tick per change; submit still works.
 - T25: new user on role selection → press and hold a card (shrinks) → release: it grows with a terracotta border, the other fades, a tick, Continue slides up; Continue with empty name/ilçe shows inline errors.
