@@ -15,6 +15,7 @@ import type {
   ProfileStackParamList,
 } from '../types/navigation';
 import LoadingView from '../components/LoadingView';
+import { renderAnimatedTabBar } from './AnimatedTabBar';
 import AuthScreen from '../screens/auth/AuthScreen';
 import ProfileLoadErrorScreen from '../screens/auth/ProfileLoadErrorScreen';
 import RoleSelectionScreen from '../screens/auth/RoleSelectionScreen';
@@ -171,7 +172,10 @@ export default function RootNavigator() {
 
   if (profile.role === 'business') {
     return (
-      <BusinessTab.Navigator screenOptions={{ tabBarActiveTintColor: colors.primary }}>
+      <BusinessTab.Navigator
+        screenOptions={{ tabBarActiveTintColor: colors.primary }}
+        tabBar={renderAnimatedTabBar}
+      >
         <BusinessTab.Screen
           name="MyGigsTab"
           component={BusinessGigsNavigator}
@@ -210,7 +214,10 @@ export default function RootNavigator() {
   }
 
   return (
-    <FreelancerTab.Navigator screenOptions={{ tabBarActiveTintColor: colors.primary }}>
+    <FreelancerTab.Navigator
+      screenOptions={{ tabBarActiveTintColor: colors.primary }}
+      tabBar={renderAnimatedTabBar}
+    >
       <FreelancerTab.Screen
         name="BrowseTab"
         component={BrowseNavigator}
