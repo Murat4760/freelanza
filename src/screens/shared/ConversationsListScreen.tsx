@@ -12,6 +12,7 @@ import type { MessagesStackParamList } from '../../types/navigation';
 import EmptyState from '../../components/EmptyState';
 import ErrorText from '../../components/ErrorText';
 import LoadingView from '../../components/LoadingView';
+import RollingNumber from '../../components/RollingNumber';
 
 type Props = NativeStackScreenProps<MessagesStackParamList, 'ConversationsList'>;
 
@@ -56,9 +57,12 @@ function ConversationRow({
       </View>
       {item.unread_count > 0 ? (
         <View style={styles.unreadDot}>
-          <Text style={styles.unreadDotText}>
-            {item.unread_count > 9 ? '9+' : item.unread_count}
-          </Text>
+          <RollingNumber
+            value={item.unread_count}
+            fontSize={fontSizes.sm}
+            color={colors.primaryText}
+            accessibilityLabel={t('conversations.unreadLabel', { count: item.unread_count })}
+          />
         </View>
       ) : null}
     </Pressable>
@@ -247,5 +251,4 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  unreadDotText: { color: colors.primaryText, fontSize: fontSizes.sm, fontWeight: '700' },
 });

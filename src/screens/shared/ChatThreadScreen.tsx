@@ -4,11 +4,20 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useFocusEffect } from '@react-navigation/native';
 import { useHeaderHeight } from '@react-navigation/elements';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
+import Animated, {
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withSpring,
+  withTiming,
+} from 'react-native-reanimated';
 import { useAuth } from '../../context/AuthContext';
 import { formatTime, t } from '../../i18n';
 import { clearOpenConversationId, maybeAskForPush, setOpenConversationId } from '../../lib/push';
 import { friendlyError } from '../../lib/errors';
 import { supabase } from '../../lib/supabase';
+import { useTypingIndicator } from '../../lib/useTypingIndicator';
+import { fadeTiming, springs } from '../../motion';
 import { colors, fontSizes, radii, spacing } from '../../theme';
 import type { JobCompletion, Message } from '../../types/models';
 import type { MessagesStackParamList } from '../../types/navigation';
@@ -20,6 +29,7 @@ import SafetyMenu from '../../components/SafetyMenu';
 import { useBlockState } from '../../lib/blocks';
 import ErrorText from '../../components/ErrorText';
 import LoadingView from '../../components/LoadingView';
+import Seeds from '../../components/Seeds';
 
 type Props = NativeStackScreenProps<MessagesStackParamList, 'ChatThread'>;
 
@@ -33,6 +43,9 @@ let channelSeq = 0;
 function prependIfNew(current: Message[], message: Message): Message[] {
   return current.some((m) => m.id === message.id) ? current : [message, ...current];
 }
+
+/** T21: a new bubble grows from this scale, out of its tail corner. */
+const BUBBLE_FROM_SCALE = 0.85;
 
 /**
  * Server rows are the truth, in server order. A local row the fetch didn't
@@ -49,15 +62,51 @@ function mergeFetched(current: Message[], fetched: Message[], knownBefore: Set<s
   return arrivedDuringFetch.length > 0 ? arrivedDuringFetch.concat(fetched) : fetched;
 }
 
-function Bubble({ message, mine }: { message: Message; mine: boolean }) {
+interface BubbleProps {
+  message: Message;
+  mine: boolean;
+  /** Arrived or sent while the thread was open: grow in. Loaded rows just appear. */
+  animateIn: boolean;
+  onAnimated: (id: string) => void;
+}
+
+function Bubble({ message, mine, animateIn, onAnimated }: BubbleProps) {
+  const reduced = useReducedMotion();
+  // Read once: whether this mount grows in is decided when it first renders.
+  const [grow] = useState(animateIn);
+  const progress = useSharedValue(grow ? 0 : 1);
+
+  useEffect(() => {
+    if (!grow) return;
+    progress.value = reduced ? withTiming(1, fadeTiming) : withSpring(1, springs.ui);
+    // Played: if the row scrolls away and remounts, it just appears.
+    onAnimated(message.id);
+  }, [grow, reduced, progress, onAnimated, message.id]);
+
+  // Scale is anchored at the bubble's bottom corner on its own side (the
+  // static transformOrigin below), so it grows out of where its tail would be.
+  // The inverted list's flips cancel out, so "bottom" is the visual bottom.
+  const animatedStyle = useAnimatedStyle(() => ({
+    opacity: reduced ? progress.value : Math.min(1, progress.value * 2),
+    transform: [
+      { scale: reduced ? 1 : BUBBLE_FROM_SCALE + (1 - BUBBLE_FROM_SCALE) * progress.value },
+    ],
+  }));
+
   return (
     <View style={[styles.bubbleRow, mine && styles.bubbleRowMine]}>
-      <View style={[styles.bubble, mine ? styles.bubbleMine : styles.bubbleTheirs]}>
+      <Animated.View
+        style={[
+          styles.bubble,
+          mine ? styles.bubbleMine : styles.bubbleTheirs,
+          grow && animatedStyle,
+        ]}
+      >
         <Text style={[styles.bubbleText, mine && styles.bubbleTextMine]}>{message.content}</Text>
         <Text style={[styles.bubbleTime, mine && styles.bubbleTimeMine]}>
           {formatTime(message.created_at)}
         </Text>
-      </View>
+      </Animated.View>
     </View>
   );
 }
@@ -82,6 +131,26 @@ export default function ChatThreadScreen({ route, navigation }: Props) {
   const [alreadyReviewed, setAlreadyReviewed] = useState(false);
 
   const listRef = useRef<FlatList<Message>>(null);
+
+  // T21: ids that should grow in when their bubble mounts. Only rows that
+  // arrive (realtime) or are sent after the first load land here; the first
+  // load and refetch merges never do. Each id leaves once its bubble played.
+  const animateIdsRef = useRef<Set<string>>(new Set());
+  const initialLoadDoneRef = useRef(false);
+  const handleBubbleAnimated = useCallback((id: string) => {
+    animateIdsRef.current.delete(id);
+  }, []);
+  /** prependIfNew, plus marking a genuinely new row to grow in. Idempotent. */
+  const prependLive = useCallback((current: Message[], message: Message): Message[] => {
+    const next = prependIfNew(current, message);
+    if (next !== current && initialLoadDoneRef.current) animateIdsRef.current.add(message.id);
+    return next;
+  }, []);
+
+  const { otherTyping, notifyTyping, clearOtherTyping } = useTypingIndicator(
+    conversationId,
+    myId
+  );
   const [confirmModalVisible, setConfirmModalVisible] = useState(false);
   // T12: either side blocked → no sending (the DB refuses it too).
   const {
@@ -153,6 +222,7 @@ export default function ChatThreadScreen({ route, navigation }: Props) {
     } else {
       const fetched = (data ?? []) as unknown as Message[];
       setMessages((current) => mergeFetched(current, fetched, knownBefore));
+      initialLoadDoneRef.current = true;
       setError(null);
       markReadIfVisible();
     }
@@ -226,8 +296,12 @@ export default function ChatThreadScreen({ route, navigation }: Props) {
         },
         (payload) => {
           const incoming = payload.new as unknown as Message;
-          setMessages((current) => prependIfNew(current, incoming));
-          if (incoming.sender_id !== myId) markReadIfVisible();
+          setMessages((current) => prependLive(current, incoming));
+          if (incoming.sender_id !== myId) {
+            markReadIfVisible();
+            // Their message landed: they've stopped typing it.
+            clearOtherTyping();
+          }
         }
       )
       // realtime-js rejoins by itself after a dropped socket and reports
@@ -241,7 +315,7 @@ export default function ChatThreadScreen({ route, navigation }: Props) {
     return () => {
       void supabase.removeChannel(channel);
     };
-  }, [conversationId, myId, loadMessages, markReadIfVisible]);
+  }, [conversationId, myId, loadMessages, markReadIfVisible, prependLive, clearOtherTyping]);
 
   const handleSend = useCallback(async (): Promise<void> => {
     const content = input.trim();
@@ -261,12 +335,20 @@ export default function ChatThreadScreen({ route, navigation }: Props) {
       setError(null);
       // Show it now rather than waiting for the realtime echo, which never
       // comes while the socket is down. The echo is deduped by id.
-      setMessages((current) => prependIfNew(current, data as unknown as Message));
+      setMessages((current) => prependLive(current, data as unknown as Message));
       void maybeAskForPush();
     }
     sendingRef.current = false;
     setSending(false);
-  }, [conversationId, input, myId]);
+  }, [conversationId, input, myId, prependLive]);
+
+  const handleChangeText = useCallback(
+    (text: string) => {
+      setInput(text);
+      if (text.trim().length > 0) notifyTyping();
+    },
+    [notifyTyping]
+  );
 
   const handleConfirmComplete = useCallback(async (): Promise<void> => {
     setConfirming(true);
@@ -359,7 +441,28 @@ export default function ChatThreadScreen({ route, navigation }: Props) {
         data={messages}
         keyExtractor={(item) => item.id}
         inverted
-        renderItem={({ item }) => <Bubble message={item} mine={item.sender_id === myId} />}
+        renderItem={({ item }) => (
+          <Bubble
+            message={item}
+            mine={item.sender_id === myId}
+            animateIn={animateIdsRef.current.has(item.id)}
+            onAnimated={handleBubbleAnimated}
+          />
+        )}
+        // Inverted: the header sits under the newest message, where their
+        // next bubble will appear.
+        ListHeaderComponent={
+          otherTyping ? (
+            <View
+              accessible
+              accessibilityLabel={t('chat.typing', { name: otherPartyName })}
+              accessibilityLiveRegion="polite"
+              style={styles.typingBubble}
+            >
+              <Seeds mode="bounce" count={3} size={7} color={colors.textMuted} />
+            </View>
+          ) : null
+        }
         contentContainerStyle={styles.listContent}
         ListEmptyComponent={
           <View style={styles.emptyWrap}>
@@ -379,7 +482,7 @@ export default function ChatThreadScreen({ route, navigation }: Props) {
       ) : (
         <ChatInput
           value={input}
-          onChangeText={setInput}
+          onChangeText={handleChangeText}
           onSend={() => void handleSend()}
           sending={sending}
         />
@@ -450,11 +553,12 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.sm,
   },
   bubbleTheirs: {
+    transformOrigin: 'left bottom',
     backgroundColor: colors.card,
     borderWidth: 1,
     borderColor: colors.border,
   },
-  bubbleMine: { backgroundColor: colors.primary },
+  bubbleMine: { transformOrigin: 'right bottom', backgroundColor: colors.primary },
   bubbleText: { fontSize: fontSizes.md, color: colors.text },
   bubbleTextMine: { color: colors.primaryText },
   bubbleTime: { fontSize: 11, color: colors.textMuted, marginTop: spacing.xs, alignSelf: 'flex-end' },
@@ -466,6 +570,17 @@ const styles = StyleSheet.create({
     backgroundColor: colors.card,
   },
   blockedNoticeText: { fontSize: fontSizes.sm, color: colors.textMuted, textAlign: 'center' },
+  typingBubble: {
+    alignSelf: 'flex-start',
+    marginBottom: spacing.sm,
+    paddingHorizontal: spacing.md,
+    paddingTop: spacing.xs,
+    paddingBottom: spacing.sm + 2,
+    borderRadius: radii.md,
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
   modalBackdrop: {
     flex: 1,
     backgroundColor: 'rgba(36, 31, 22, 0.5)',

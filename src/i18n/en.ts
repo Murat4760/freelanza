@@ -296,6 +296,10 @@ const en: Record<TranslationKey, string> = {
   'starInput.value': '{count} of {max} stars',
   'starInput.valueNone': 'Not rated yet',
 
+  // --- chat motion + tab bar (T21, T22, T24) ---
+  'chat.typing': '{name} is typing',
+  'conversations.unreadLabel': '{count} unread messages',
+
 };
 
 export default en;

@@ -295,6 +295,10 @@ const tr = {
   'starInput.value': '{max} üzerinden {count} yıldız',
   'starInput.valueNone': 'Henüz puan vermedin',
 
+  // --- chat motion + tab bar (T21, T22, T24) ---
+  'chat.typing': '{name} yazıyor',
+  'conversations.unreadLabel': '{count} okunmamış mesaj',
+
 };
 
 export default tr;
