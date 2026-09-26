@@ -304,6 +304,14 @@ const tr = {
   'gigSheet.a11yLabel': 'İlan ayrıntıları',
   'gigSheet.descriptionTitle': 'Açıklama',
   'gigSheet.rating': '★ {average} · {count}',
+  'time.justNow': 'az önce',
+  'time.minutesAgo': '{count} dk önce',
+  'time.hoursAgo': '{count} saat önce',
+  'time.yesterday': 'dün',
+  'time.daysAgo': '{count} gün önce',
+  'ticker.meta': '· {district} · {when}',
+  'ticker.metaNoDistrict': '· {when}',
+  'ticker.a11yLabel': 'Son tamamlanan işler: {items}',
 
 };
 

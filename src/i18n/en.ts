@@ -305,6 +305,14 @@ const en: Record<TranslationKey, string> = {
   'gigSheet.a11yLabel': 'Gig details',
   'gigSheet.descriptionTitle': 'Description',
   'gigSheet.rating': '★ {average} · {count}',
+  'time.justNow': 'just now',
+  'time.minutesAgo': '{count} min ago',
+  'time.hoursAgo': '{count} h ago',
+  'time.yesterday': 'yesterday',
+  'time.daysAgo': '{count} days ago',
+  'ticker.meta': '· {district} · {when}',
+  'ticker.metaNoDistrict': '· {when}',
+  'ticker.a11yLabel': 'Recently completed jobs: {items}',
 
 };
 

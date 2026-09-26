@@ -626,5 +626,36 @@ CODE=$(json_get "$RES" "code")
 check "user cannot attach a message from someone else's conversation to a report" "$OK" "response: $RES"
 
 echo
+echo "== Recent-jobs ticker: recent completed jobs, no people (T27) =="
+
+# 70. A signed-in user can call the ticker RPC (happy path): an array comes back.
+RES=$(free_call -X POST "$SUPABASE_URL/rest/v1/rpc/recent_completed_jobs" -d '{}')
+LEN=$(json_array_len "$RES")
+[ "$LEN" -ge 0 ] && OK=pass || OK=fail
+check "signed-in user can read the recent-jobs ticker (happy path)" "$OK" "response: $RES"
+
+# 71. Rows carry exactly title, category, district, completed_at: no names or ids.
+KEYS=$(node -e '
+  let rows; try { rows = JSON.parse(process.argv[1]); } catch { process.stdout.write("bad"); process.exit(0); }
+  if (!Array.isArray(rows)) { process.stdout.write("bad"); process.exit(0); }
+  const allowed = "category,completed_at,district,title";
+  process.stdout.write(rows.every((r) => Object.keys(r).sort().join(",") === allowed) ? "ok" : "leak");
+' "$RES")
+[ "$KEYS" = "ok" ] && OK=pass || OK=fail
+check "recent-jobs rows expose only title/category/district/completed_at" "$OK" "response: $RES"
+
+# 72. Anonymous cannot call the ticker RPC.
+RES=$(anon_call -X POST "$SUPABASE_URL/rest/v1/rpc/recent_completed_jobs" -d '{}')
+CODE=$(json_get "$RES" "code")
+[ -n "$CODE" ] && OK=pass || OK=fail
+check "anonymous cannot call recent_completed_jobs" "$OK" "response: $RES"
+
+# 73. The ticker opens no path to the underlying rows: an outsider still reads no one else's job_completions.
+RES=$(attacker_call "$SUPABASE_URL/rest/v1/job_completions?select=id&business_id=neq.$ATTACKER_ID&freelancer_id=neq.$ATTACKER_ID")
+LEN=$(json_array_len "$RES")
+[ "$LEN" = "0" ] && OK=pass || OK=fail
+check "other users' job_completions stay hidden despite the ticker" "$OK" "response: $RES"
+
+echo
 echo "== Summary: $PASS passed, $FAIL failed =="
 [ "$FAIL" -eq 0 ]

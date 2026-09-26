@@ -33,6 +33,7 @@ import GigFacts from '../../components/GigFacts';
 import GigSheet from '../../components/GigSheet';
 import LoadingView from '../../components/LoadingView';
 import PomegranateRefresh from '../../components/PomegranateRefresh';
+import RecentJobsTicker from '../../components/RecentJobsTicker';
 import SegmentedControl from '../../components/SegmentedControl';
 import { toast } from '../../components/Toast';
 import MyApplicationsList from './MyApplicationsList';
@@ -335,6 +336,7 @@ export default function BrowseGigsScreen({ navigation }: Props) {
   return (
     <View style={styles.screen}>
       {viewSwitch}
+      <RecentJobsTicker />
       {error ? (
         <View style={styles.errorBar}>
           <ErrorText message={error} />
