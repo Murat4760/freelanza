@@ -259,12 +259,13 @@ Status: `[ ]` todo · `[~]` in progress · `[x]` done (SHA) · `[!]` blocked (re
     - [ ] **T16b** · needs: T15b, T16a · replace transient `ErrorText` uses with toasts
     - T16a API (for later tasks): `springs.ui` / `springs.pop` (both carry `mass: 1` — Reanimated 4's default mass is 4, which would make the plan's springs sluggish), `durations.{fast,base,slow}`, `fadeTiming` (uses `ReduceMotion.Never` so the reduced-motion fade isn't snapped to its end); `import * as haptics from '../lib/haptics'` → `tap/select/success/warning/heavy()`; `<Seeds mode="burst|confetti|bounce" trigger={n} onDone count size radius color style />`; `toast.show(msg, { tone, durationMs })`, `toast.error/success/info`, `toast.hide()`.
 
-- [ ] **T17 Gig detail bottom sheet** · needs: T10, T16
+- [x] **T17 Gig detail bottom sheet** · needs: T10, T16 · 79f501b
+  - Interested moved into the sheet (freelancers now apply after reading the full description; the card shows a 2-line preview + "Ayrıntılar ›"); a failed tap shows a toast. Android back handled via `BackHandler`. The sheet's optional `rating` prop isn't wired yet.
   - Tapping a feed card opens a sheet at 60% that can be dragged to 92%, with the backdrop fading to 40%. It shows the full description, district, on-site badge, price, and the business with its rating.
   - The Interested button is pinned at the bottom.
   - Cards scale to 0.97 while pressed. Drag-to-close uses a velocity spring.
 
-- [ ] **T18 "I'm Interested" moment** · needs: T17
+- [x] **T18 "I'm Interested" moment** · needs: T17 · 3a23f4d
   - The button springs into a check pill (the width animates, the label crossfades, the SVG check draws via `strokeDashoffset`).
   - 6–8 seeds burst out and fade within 450 ms, with a `success` haptic.
 
@@ -298,10 +299,12 @@ Status: `[ ]` todo · `[~]` in progress · `[x]` done (SHA) · `[!]` blocked (re
   - flow change: tapping a card now only chooses the role; the Continue button (which slides up) submits.
   - Press scales the card to 0.97. Once selected, the card grows slightly with a primary border and the other fades to 50%. The Continue button slides up after a choice is made.
 
-- [ ] **T26 Pomegranate pull-to-refresh (feed only)** · needs: T16
+- [x] **T26 Pomegranate pull-to-refresh (feed only)** · needs: T16 · 059de94
+  - gesture-driven (Android clamps overscroll, so a scroll-offset header never moves); riskiest piece — untested on a device.
   - An SVG pomegranate outline fills with seeds as you pull. At the threshold it cracks (scale pop + `heavy` haptic), and the seeds orbit while loading.
 
-- [ ] **T27 Recent-jobs ticker** · needs: T10, T16
+- [x] **T27 Recent-jobs ticker** · needs: T10, T16 · 7df99d8
+  - `SECURITY DEFINER` function `recent_completed_jobs()` (not a definer view — Supabase's advisor flags those): exactly title/category/district/completed_at, last 30 days, max 20, deleted businesses excluded, authenticated only.
   - A thin auto-scrolling strip on top of the feed: "✓ Menü çekimi · Beylikdüzü · 2 gün önce" (menu shoot · Beylikdüzü · 2 days ago), built from **real** completed `job_completions` (this needs a `security_invoker` view exposing only title, category, district and completed_at; no names). It's draggable and resumes after release. Hidden when there are fewer than 3 items.
 
 - [ ] **T28 Heading typeface** · needs: T04
@@ -363,6 +366,9 @@ Already known before the loop starts:
 - [ ] `npx supabase functions deploy delete-account` (keep "Verify JWT" ON; it only needs the keys Supabase injects automatically).
 - [ ] Publish a public account-deletion web page and put its URL in Play Console → App content → Data safety → Account deletion.
 
+**T27**
+- [ ] Apply `20260925130600_recent_jobs_view.sql`.
+
 **T07**
 - [ ] Apply `20260925130000_conversation_trigger.sql` (it also backfills conversations for every existing interest).
 
@@ -395,11 +401,20 @@ Already known before the loop starts:
 - T21: two phones in one chat → typing on A shows three bouncing seeds on B (gone within 4 s of stopping); new bubbles grow from their bottom corner; the send button springs to terracotta with text; the row badge rolls 1→2.
 - T22: hold "Basılı tut, onayla" → fills over 1.2 s with ticks at ⅓ and ⅔; let go early → springs back; hold to the end → buzz + confirm; when the second side confirms → confetti once, then "Değerlendir" slides in; reopening shows no confetti.
 - T24: switching tabs slides the pill and the icon hops; a message from the other phone rolls the Mesajlar badge up within ~1 s; it clears after reading.
+- T17: tap a feed card → it shrinks while pressed → sheet opens at 60% with a dim backdrop, drags to 92%, closes on flick down / backdrop tap / Android back.
+- T18: in the sheet tap İlgileniyorum → springs into a green "İlgini bildirdin ✓" pill, the check draws, seeds burst, buzz; reopening shows the pill without animation.
+- T26: pull the feed down from the top → seeds fill the pomegranate, it cracks with a thump past the threshold, seeds orbit until loaded; check that a pull on a short list doesn't open a card on release.
+- T27: with 3+ jobs completed in the last 30 days, a strip under the segments scrolls by itself; drag it sideways, it resumes after release.
 - T15b: open a chat, tap the input → input bar and newest messages sit above the keyboard; airplane mode on, have the other side send two messages, airplane off and come back → both appear once, in order, and the unread badge clears.
 - T23: Değerlendir → tap star 4 → stars 1–4 pop in turn; slide a finger across the row → stars follow with a tick per change; submit still works.
 - T25: new user on role selection → press and hold a card (shrinks) → release: it grows with a terracotta border, the other fades, a tick, Continue slides up; Continue with empty name/ilçe shows inline errors.
 - T16a: nothing visible on its own — see T16b (error toasts slide in from the top, tap or swipe up to close) and T18 (seed burst).
 
 ---
+
+## 6b. Paused state (26 Sep 2026)
+
+Paused by the orchestrator to save Murad's usage. Everything above marked `[x]` is merged and pushed; nothing is half-done.
+Left: **T16b** (ErrorText → toasts), **T19** (staggered lists), **T20** (skeletons), **T28** (heading typeface), then **T29** (final audit + "Nar launch" PR). Suggested next run: one agent doing T16b → T19 → T20 → T28 sequentially (they all touch the same screens), then T29.
 
 ## 7. Final report (written by the loop at Finish)
