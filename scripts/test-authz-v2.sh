@@ -542,5 +542,89 @@ LEN=$(json_array_len "$RES"); CODE=$(json_get "$RES" "code")
 check "an applicant cannot update a closed gig they can read" "$OK" "response: $RES"
 
 echo
+echo "== Happy path + attack tests: report + block (T12) =="
+
+BLOCK_BODY=$(node -e 'process.stdout.write(JSON.stringify({blocker_id:process.argv[1],blocked_id:process.argv[2]}))' "$FREE_ID" "$BIZ_ID")
+
+# 57. Kerem blocks Murad (happy path) and can read his own block row back.
+RES=$(free_call -X POST "$SUPABASE_URL/rest/v1/blocks" -H "Prefer: return=representation" -d "$BLOCK_BODY")
+LEN=$(json_array_len "$RES")
+[ "$LEN" = "1" ] && OK=pass || OK=fail
+check "user can block someone (happy path)" "$OK" "response: $RES"
+
+# 58. Murad (the blocked side) cannot read Kerem's block row.
+RES=$(biz_call "$SUPABASE_URL/rest/v1/blocks?blocker_id=eq.$FREE_ID&select=blocker_id")
+LEN=$(json_array_len "$RES")
+[ "$LEN" = "0" ] && OK=pass || OK=fail
+check "the blocked user cannot read the blocker's block row" "$OK" "response: $RES"
+
+# 59. Murad cannot message Kerem while blocked.
+BIZ_MSG=$(node -e 'process.stdout.write(JSON.stringify({conversation_id:process.argv[1],sender_id:process.argv[2],content:"blocked?"}))' "$CONV_ID" "$BIZ_ID")
+RES=$(biz_call -X POST "$SUPABASE_URL/rest/v1/messages" -H "Prefer: return=representation" -d "$BIZ_MSG")
+LEN=$(json_array_len "$RES"); CODE=$(json_get "$RES" "code")
+[ "$LEN" = "0" ] || [ -n "$CODE" ] && OK=pass || OK=fail
+check "the blocked user cannot send a message to the blocker" "$OK" "response: $RES"
+
+# 60. Kerem (the blocker) cannot message Murad either.
+RES=$(free_call -X POST "$SUPABASE_URL/rest/v1/messages" -H "Prefer: return=representation" -d "$MSG_BODY")
+LEN=$(json_array_len "$RES"); CODE=$(json_get "$RES" "code")
+[ "$LEN" = "0" ] || [ -n "$CODE" ] && OK=pass || OK=fail
+check "the blocker cannot send a message to the blocked user" "$OK" "response: $RES"
+
+# 61. Both sides see the block through is_blocked_with (Murad can't read the row, but the RPC answers for pairs that include him).
+RES=$(biz_call -X POST "$SUPABASE_URL/rest/v1/rpc/is_blocked_with" -d "$(node -e 'process.stdout.write(JSON.stringify({p_other:process.argv[1]}))' "$FREE_ID")")
+[ "$RES" = "true" ] && OK=pass || OK=fail
+check "is_blocked_with reports the block to the blocked side" "$OK" "response: $RES"
+
+# 62. The attacker cannot delete Kerem's block.
+RES=$(attacker_call -X DELETE "$SUPABASE_URL/rest/v1/blocks?blocker_id=eq.$FREE_ID&blocked_id=eq.$BIZ_ID" -H "Prefer: return=representation")
+LEN=$(json_array_len "$RES"); CODE=$(json_get "$RES" "code")
+[ "$LEN" = "0" ] || [ -n "$CODE" ] && OK=pass || OK=fail
+check "user cannot remove someone else's block" "$OK" "response: $RES"
+
+# 63. Anonymous cannot call is_blocked_with at all.
+RES=$(anon_call -X POST "$SUPABASE_URL/rest/v1/rpc/is_blocked_with" -d "$(node -e 'process.stdout.write(JSON.stringify({p_other:process.argv[1]}))' "$FREE_ID")")
+CODE=$(json_get "$RES" "code")
+[ -n "$CODE" ] && OK=pass || OK=fail
+check "anonymous cannot call is_blocked_with" "$OK" "response: $RES"
+
+# 64. Kerem unblocks Murad (happy path) ...
+RES=$(free_call -X DELETE "$SUPABASE_URL/rest/v1/blocks?blocker_id=eq.$FREE_ID&blocked_id=eq.$BIZ_ID" -H "Prefer: return=representation")
+LEN=$(json_array_len "$RES")
+[ "$LEN" = "1" ] && OK=pass || OK=fail
+check "user can unblock (happy path)" "$OK" "response: $RES"
+
+# 65. ... and Murad can message him again.
+RES=$(biz_call -X POST "$SUPABASE_URL/rest/v1/messages" -H "Prefer: return=representation" -d "$BIZ_MSG")
+[ -n "$(json_get "$RES" "0.id")" ] && OK=pass || OK=fail
+check "messaging works again after unblocking" "$OK" "response: $RES"
+
+# 66. Kerem reports Murad (happy path; write-only, so no row comes back).
+REPORT_BODY=$(node -e 'process.stdout.write(JSON.stringify({reporter_id:process.argv[1],reported_user_id:process.argv[2],category:"spam",reason:"authz test, ignore"}))' "$FREE_ID" "$BIZ_ID")
+STATUS=$(free_call -o /dev/null -w '%{http_code}' -X POST "$SUPABASE_URL/rest/v1/reports" -H "Prefer: return=minimal" -d "$REPORT_BODY")
+[ "$STATUS" = "201" ] && OK=pass || OK=fail
+check "user can file a report (happy path)" "$OK" "HTTP status: $STATUS"
+
+# 67. Not even the reporter can read reports back.
+RES=$(free_call "$SUPABASE_URL/rest/v1/reports?select=id")
+LEN=$(json_array_len "$RES"); CODE=$(json_get "$RES" "code")
+[ "$LEN" = "0" ] || [ -n "$CODE" ] && OK=pass || OK=fail
+check "reports are unreadable by clients, including the reporter" "$OK" "response: $RES"
+
+# 68. A report can't be filed in someone else's name.
+FORGED_REPORT=$(node -e 'process.stdout.write(JSON.stringify({reporter_id:process.argv[1],reported_user_id:process.argv[2],category:"spam"}))' "$BIZ_ID" "$ATTACKER_ID")
+RES=$(free_call -X POST "$SUPABASE_URL/rest/v1/reports" -H "Prefer: return=minimal" -d "$FORGED_REPORT")
+CODE=$(json_get "$RES" "code")
+[ -n "$CODE" ] && OK=pass || OK=fail
+check "user cannot file a report as someone else" "$OK" "response: $RES"
+
+# 69. The attacker can't attach a message from a conversation they can't see.
+ATTACH_REPORT=$(node -e 'process.stdout.write(JSON.stringify({reporter_id:process.argv[1],reported_user_id:process.argv[2],message_id:process.argv[3],category:"spam"}))' "$ATTACKER_ID" "$FREE_ID" "$MSG_ID")
+RES=$(attacker_call -X POST "$SUPABASE_URL/rest/v1/reports" -H "Prefer: return=minimal" -d "$ATTACH_REPORT")
+CODE=$(json_get "$RES" "code")
+[ -n "$CODE" ] && OK=pass || OK=fail
+check "user cannot attach a message from someone else's conversation to a report" "$OK" "response: $RES"
+
+echo
 echo "== Summary: $PASS passed, $FAIL failed =="
 [ "$FAIL" -eq 0 ]

@@ -92,7 +92,16 @@ export default function ConversationsListScreen({ navigation }: Props) {
         return;
       }
 
-      const summaries = (data ?? []) as unknown as ConversationSummary[];
+      // T12: hide chats with people the caller blocked (own blocks rows only;
+      // being blocked shows up inside the chat instead). Best-effort: if this
+      // lookup fails the list still loads.
+      const { data: blockRows } = await supabase.from('blocks').select('blocked_id');
+      const blockedIds = new Set(
+        ((blockRows ?? []) as { blocked_id: string }[]).map((row) => row.blocked_id)
+      );
+      const summaries = ((data ?? []) as unknown as ConversationSummary[]).filter(
+        (s) => !blockedIds.has(profile.role === 'business' ? s.freelancer_id : s.business_id)
+      );
       const otherIds = Array.from(
         new Set(
           summaries.map((s) => (profile.role === 'business' ? s.freelancer_id : s.business_id))

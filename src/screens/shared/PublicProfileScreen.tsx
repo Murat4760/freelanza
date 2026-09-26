@@ -4,6 +4,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useAuth } from '../../context/AuthContext';
 import { t } from '../../i18n';
+import { useBlockState } from '../../lib/blocks';
 import { districtLabel } from '../../lib/districts';
 import { friendlyError } from '../../lib/errors';
 import { initials } from '../../lib/initials';
@@ -17,6 +18,7 @@ import Button from '../../components/Button';
 import EmptyState from '../../components/EmptyState';
 import LoadingView from '../../components/LoadingView';
 import ReviewItem from '../../components/ReviewItem';
+import SafetyMenu from '../../components/SafetyMenu';
 import Stars from '../../components/Stars';
 import { toast } from '../../components/Toast';
 
@@ -44,9 +46,43 @@ export default function PublicProfileScreen({ route, navigation }: Props) {
   // Same double-tap guard as BrowseGigsScreen.
   const openingRef = useRef(false);
 
+  const {
+    iBlocked,
+    refresh: refreshBlock,
+    setState: setBlockState,
+  } = useBlockState(me && me.id !== userId ? userId : null);
+
+  const handleBlockChange = useCallback(
+    (nowBlocked: boolean) => {
+      setBlockState({ iBlocked: nowBlocked, blocked: nowBlocked });
+      void refreshBlock();
+    },
+    [refreshBlock, setBlockState]
+  );
+
+  // "…" (report / block) once we know it's someone else's live profile (T12).
+  const menuTarget =
+    state.status === 'ready' && state.profile && !state.profile.deleted_at && me?.id !== userId
+      ? state.profile
+      : null;
+  const myId = me?.id ?? null;
   useEffect(() => {
-    navigation.setOptions({ title: t('publicProfile.title') });
-  }, [navigation]);
+    navigation.setOptions({
+      title: t('publicProfile.title'),
+      headerRight:
+        menuTarget && myId
+          ? () => (
+              <SafetyMenu
+                myId={myId}
+                otherId={menuTarget.id}
+                otherName={menuTarget.full_name}
+                iBlocked={iBlocked}
+                onBlockChange={handleBlockChange}
+              />
+            )
+          : undefined,
+    });
+  }, [navigation, menuTarget, myId, iBlocked, handleBlockChange]);
 
   const load = useCallback(async (): Promise<void> => {
     setState({ status: 'loading' });

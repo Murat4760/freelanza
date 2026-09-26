@@ -16,6 +16,8 @@ import Button from '../../components/Button';
 import ChatInput from '../../components/ChatInput';
 
 import ChatHeaderTitle from '../../components/ChatHeaderTitle';
+import SafetyMenu from '../../components/SafetyMenu';
+import { useBlockState } from '../../lib/blocks';
 import ErrorText from '../../components/ErrorText';
 import LoadingView from '../../components/LoadingView';
 
@@ -81,6 +83,20 @@ export default function ChatThreadScreen({ route, navigation }: Props) {
 
   const listRef = useRef<FlatList<Message>>(null);
   const [confirmModalVisible, setConfirmModalVisible] = useState(false);
+  // T12: either side blocked → no sending (the DB refuses it too).
+  const {
+    iBlocked,
+    blocked,
+    refresh: refreshBlock,
+    setState: setBlockState,
+  } = useBlockState(otherPartyId);
+  const handleBlockChange = useCallback(
+    (nowBlocked: boolean) => {
+      setBlockState({ iBlocked: nowBlocked, blocked: nowBlocked });
+      void refreshBlock(); // after an unblock they may still have blocked us
+    },
+    [refreshBlock, setBlockState]
+  );
 
   useEffect(() => {
     navigation.setOptions({
@@ -94,8 +110,19 @@ export default function ChatThreadScreen({ route, navigation }: Props) {
           onPress={() => navigation.navigate('PublicProfile', { userId: otherPartyId })}
         />
       ),
+      headerRight: myId
+        ? () => (
+            <SafetyMenu
+              myId={myId}
+              otherId={otherPartyId}
+              otherName={otherPartyName}
+              iBlocked={iBlocked}
+              onBlockChange={handleBlockChange}
+            />
+          )
+        : undefined,
     });
-  }, [navigation, gigTitle, otherPartyId, otherPartyName]);
+  }, [navigation, gigTitle, otherPartyId, otherPartyName, myId, iBlocked, handleBlockChange]);
 
   // Mirrors `messages` so a refetch knows which rows were already shown when
   // it started (see mergeFetched).
@@ -343,12 +370,20 @@ export default function ChatThreadScreen({ route, navigation }: Props) {
         }
       />
 
-      <ChatInput
-        value={input}
-        onChangeText={setInput}
-        onSend={() => void handleSend()}
-        sending={sending}
-      />
+      {blocked ? (
+        <View style={styles.blockedNotice}>
+          <Text style={styles.blockedNoticeText}>
+            {t(iBlocked ? 'safety.blockedNoticeMine' : 'safety.blockedNoticeTheirs')}
+          </Text>
+        </View>
+      ) : (
+        <ChatInput
+          value={input}
+          onChangeText={setInput}
+          onSend={() => void handleSend()}
+          sending={sending}
+        />
+      )}
 
       <Modal
         visible={confirmModalVisible}
@@ -424,6 +459,13 @@ const styles = StyleSheet.create({
   bubbleTextMine: { color: colors.primaryText },
   bubbleTime: { fontSize: 11, color: colors.textMuted, marginTop: spacing.xs, alignSelf: 'flex-end' },
   bubbleTimeMine: { color: colors.primaryText, opacity: 0.8 },
+  blockedNotice: {
+    padding: spacing.md,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+    backgroundColor: colors.card,
+  },
+  blockedNoticeText: { fontSize: fontSizes.sm, color: colors.textMuted, textAlign: 'center' },
   modalBackdrop: {
     flex: 1,
     backgroundColor: 'rgba(36, 31, 22, 0.5)',

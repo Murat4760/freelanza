@@ -203,6 +203,33 @@ const en: Record<TranslationKey, string> = {
   'publicProfile.deletedMessage': 'This user deleted their account, so their profile is no longer shown.',
 
   // --- report + block (T12) ---
+  'safety.menuA11y': 'More options',
+  'safety.report': 'Report',
+  'safety.block': 'Block',
+  'safety.unblock': 'Unblock',
+  'safety.reportTitle': 'Why are you reporting?',
+  'safety.reportPrivacy': "Only the Nar team sees your report; {name} won't.",
+  'safety.category.spam': 'Spam or advertising',
+  'safety.category.harassment': 'Harassment or insults',
+  'safety.category.inappropriate': 'Inappropriate content',
+  'safety.category.scam': 'Suspected scam',
+  'safety.category.other': 'Something else',
+  'safety.reportNoteLabel': 'Note (optional, {count}/{max})',
+  'safety.reportNoteA11y': 'Note',
+  'safety.reportNotePlaceholder': 'What happened? Keep it short.',
+  'safety.reportCategoryRequired': 'Pick a reason.',
+  'safety.reportNoteTooLong': 'The note can be at most {max} characters.',
+  'safety.reportSubmit': 'Send',
+  'safety.reportSent': "Thanks, we got your report. We'll look into it.",
+  'safety.blockConfirmTitle': 'Block this person?',
+  'safety.blockConfirmMessage':
+    "{name} won't be able to message you, and you won't be able to message them. The chat leaves your Messages list. You can unblock any time.",
+  'safety.unblockConfirmTitle': 'Unblock this person?',
+  'safety.unblockConfirmMessage': 'You will be able to message each other again, and the chat returns to your Messages list.',
+  'safety.blockDone': 'Blocked.',
+  'safety.unblockDone': 'Unblocked.',
+  'safety.blockedNoticeMine': 'You blocked this person. To message them, unblock them from the menu at the top right.',
+  'safety.blockedNoticeTheirs': "You can't send messages in this chat any more.",
 
   // --- account deletion (T13) ---
 

@@ -202,6 +202,33 @@ const tr = {
   'publicProfile.deletedMessage': 'Bu kullanıcı hesabını sildi, profili artık görünmüyor.',
 
   // --- report + block (T12) ---
+  'safety.menuA11y': 'Diğer seçenekler',
+  'safety.report': 'Şikayet et',
+  'safety.block': 'Engelle',
+  'safety.unblock': 'Engeli kaldır',
+  'safety.reportTitle': 'Neden şikayet ediyorsun?',
+  'safety.reportPrivacy': 'Şikayetin yalnızca Nar ekibine gider, {name} bunu görmez.',
+  'safety.category.spam': 'Spam ya da reklam',
+  'safety.category.harassment': 'Taciz ya da hakaret',
+  'safety.category.inappropriate': 'Uygunsuz içerik',
+  'safety.category.scam': 'Dolandırıcılık şüphesi',
+  'safety.category.other': 'Başka bir sebep',
+  'safety.reportNoteLabel': 'Not (isteğe bağlı, {count}/{max})',
+  'safety.reportNoteA11y': 'Not',
+  'safety.reportNotePlaceholder': 'Ne oldu? Kısaca anlat.',
+  'safety.reportCategoryRequired': 'Bir sebep seç.',
+  'safety.reportNoteTooLong': 'Not en fazla {max} karakter olabilir.',
+  'safety.reportSubmit': 'Gönder',
+  'safety.reportSent': 'Şikayetin bize ulaştı, teşekkürler. İnceleyeceğiz.',
+  'safety.blockConfirmTitle': 'Engellensin mi?',
+  'safety.blockConfirmMessage':
+    '{name} sana mesaj gönderemeyecek, sen de ona yazamayacaksın. Sohbet Mesajlar listenden kalkar. Engeli istediğin zaman kaldırabilirsin.',
+  'safety.unblockConfirmTitle': 'Engeli kaldıralım mı?',
+  'safety.unblockConfirmMessage': 'Yeniden mesajlaşabileceksiniz. Sohbet Mesajlar listene geri döner.',
+  'safety.blockDone': 'Engellendi.',
+  'safety.unblockDone': 'Engel kaldırıldı.',
+  'safety.blockedNoticeMine': 'Bu kişiyi engelledin. Yazışmak için sağ üstteki menüden engeli kaldır.',
+  'safety.blockedNoticeTheirs': 'Bu sohbete artık mesaj gönderemezsin.',
 
   // --- account deletion (T13) ---
 
