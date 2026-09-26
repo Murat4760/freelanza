@@ -1,9 +1,11 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View, type FlatList } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useFocusEffect } from '@react-navigation/native';
 import Animated, {
+  useAnimatedRef,
+  useAnimatedScrollHandler,
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
@@ -30,6 +32,7 @@ import ErrorText from '../../components/ErrorText';
 import GigFacts from '../../components/GigFacts';
 import GigSheet from '../../components/GigSheet';
 import LoadingView from '../../components/LoadingView';
+import PomegranateRefresh from '../../components/PomegranateRefresh';
 import SegmentedControl from '../../components/SegmentedControl';
 import { toast } from '../../components/Toast';
 import MyApplicationsList from './MyApplicationsList';
@@ -162,6 +165,14 @@ export default function BrowseGigsScreen({ navigation }: Props) {
   // The gig open in the detail sheet. Looked up in `gigs` so the sheet sees
   // the interested flag flip; cleared by the sheet once it has closed.
   const [sheetGigId, setSheetGigId] = useState<string | null>(null);
+  // Pull-to-refresh (T26): the list's offset and ref feed the pomegranate.
+  const listRef = useAnimatedRef<FlatList<FeedGig>>();
+  const scrollY = useSharedValue(0);
+  const onListScroll = useAnimatedScrollHandler({
+    onScroll: (e) => {
+      scrollY.value = e.contentOffset.y;
+    },
+  });
   const ownDistrict = profile?.district ?? null;
   const districtOptions = useMemo<readonly District[]>(
     () => (ownDistrict ? [ownDistrict, ...DISTRICTS.filter((d) => d !== ownDistrict)] : DISTRICTS),
@@ -274,6 +285,10 @@ export default function BrowseGigsScreen({ navigation }: Props) {
     [gigs, sheetGigId]
   );
 
+  const refresh = useCallback((): void => {
+    void load('refresh');
+  }, [load]);
+
   const filtered = filters.category !== null || filters.district !== null;
 
   if (!profile) return null;
@@ -371,46 +386,47 @@ export default function BrowseGigsScreen({ navigation }: Props) {
           ))}
         </ScrollView>
       </View>
-      <FlatList
-        data={gigs}
-        keyExtractor={(item) => item.id}
-        renderItem={({ item }) => (
-          <GigCard
-            gig={item}
-            onOpen={openSheet}
-            businessRating={businessRatings.get(item.business_id)}
-            onOpenBusiness={openBusiness}
-          />
-        )}
-        contentContainerStyle={styles.listContent}
-        refreshControl={
-          <RefreshControl
-            refreshing={refreshing}
-            onRefresh={() => {
-              void load('refresh');
-            }}
-            tintColor={colors.primary}
-            colors={[colors.primary]}
-          />
-        }
-        ListEmptyComponent={
-          <View style={styles.emptyWrap}>
-            {filtered ? (
-              <EmptyState
-                title={t('feed.emptyFilteredTitle')}
-                message={t('feed.emptyFilteredMessage')}
-                actionLabel={t('feed.clearFilters')}
-                onAction={() => applyFilters({ category: null, district: null })}
-              />
-            ) : (
-              <EmptyState
-                title={t('feed.emptyTitle')}
-                message={t('feed.emptyMessage')}
-              />
-            )}
-          </View>
-        }
-      />
+      <PomegranateRefresh
+        refreshing={refreshing}
+        onRefresh={refresh}
+        scrollY={scrollY}
+        listRef={listRef}
+      >
+        <Animated.FlatList
+          ref={listRef}
+          data={gigs}
+          keyExtractor={(item) => item.id}
+          renderItem={({ item }) => (
+            <GigCard
+              gig={item}
+              onOpen={openSheet}
+              businessRating={businessRatings.get(item.business_id)}
+              onOpenBusiness={openBusiness}
+            />
+          )}
+          contentContainerStyle={styles.listContent}
+          onScroll={onListScroll}
+          scrollEventThrottle={16}
+          overScrollMode="never"
+          ListEmptyComponent={
+            <View style={styles.emptyWrap}>
+              {filtered ? (
+                <EmptyState
+                  title={t('feed.emptyFilteredTitle')}
+                  message={t('feed.emptyFilteredMessage')}
+                  actionLabel={t('feed.clearFilters')}
+                  onAction={() => applyFilters({ category: null, district: null })}
+                />
+              ) : (
+                <EmptyState
+                  title={t('feed.emptyTitle')}
+                  message={t('feed.emptyMessage')}
+                />
+              )}
+            </View>
+          }
+        />
+      </PomegranateRefresh>
       <GigSheet
         gig={sheetGig}
         pending={sheetGig !== null && pendingId === sheetGig.id}
