@@ -183,6 +183,23 @@ const tr = {
   'push.askAllow': 'Bildirimleri aç',
 
   // --- public profile + ratings (T09) ---
+  'rating.inline': '{rating} · {count}',
+  'rating.a11y.one': '5 üzerinden {rating} puan, {count} değerlendirme',
+  'rating.a11y.other': '5 üzerinden {rating} puan, {count} değerlendirme',
+  'publicProfile.title': 'Profil',
+  'publicProfile.openHint': 'Profilini açar',
+  'publicProfile.reviews': 'Değerlendirmeler',
+  'publicProfile.noReviewsMessage': 'Birlikte iş bitirdiği kişiler değerlendirmelerini burada bırakır.',
+  'publicProfile.sendMessage': 'Mesaj gönder',
+  'publicProfile.noConversation':
+    'Bu kişiyle bir sohbet bulamadık. Mesajlar sekmesini yenileyip tekrar dene.',
+  'publicProfile.instagramA11y': "Instagram'da aç: @{handle}",
+  'publicProfile.instagramFailed': "Instagram'ı açamadık. Biraz sonra tekrar dene.",
+  'publicProfile.loadFailedTitle': 'Profil yüklenemedi',
+  'publicProfile.notFoundTitle': 'Profil bulunamadı',
+  'publicProfile.notFoundMessage': 'Bu kullanıcıya artık ulaşılamıyor.',
+  'publicProfile.deletedTitle': 'Bu hesap silinmiş',
+  'publicProfile.deletedMessage': 'Bu kullanıcı hesabını sildi, profili artık görünmüyor.',
 
   // --- report + block (T12) ---
 

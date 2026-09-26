@@ -7,6 +7,7 @@ import { t } from '../i18n';
 import { colors } from '../theme';
 import type {
   AuthStackParamList,
+  BrowseStackParamList,
   BusinessStackParamList,
   BusinessTabParamList,
   FreelancerTabParamList,
@@ -25,12 +26,14 @@ import ChatThreadScreen from '../screens/shared/ChatThreadScreen';
 import ConversationsListScreen from '../screens/shared/ConversationsListScreen';
 import EditProfileScreen from '../screens/shared/EditProfileScreen';
 import ProfileScreen from '../screens/shared/ProfileScreen';
+import PublicProfileScreen from '../screens/shared/PublicProfileScreen';
 import ReviewFormScreen from '../screens/shared/ReviewFormScreen';
 
 const AuthStack = createNativeStackNavigator<AuthStackParamList>();
 const BusinessStack = createNativeStackNavigator<BusinessStackParamList>();
 const MessagesStack = createNativeStackNavigator<MessagesStackParamList>();
 const ProfileStack = createNativeStackNavigator<ProfileStackParamList>();
+const BrowseStack = createNativeStackNavigator<BrowseStackParamList>();
 const BusinessTab = createBottomTabNavigator<BusinessTabParamList>();
 const FreelancerTab = createBottomTabNavigator<FreelancerTabParamList>();
 
@@ -51,6 +54,11 @@ function MessagesNavigator() {
         name="ReviewForm"
         component={ReviewFormScreen}
         options={{ title: t('nav.leaveReview'), presentation: 'modal' }}
+      />
+      <MessagesStack.Screen
+        name="PublicProfile"
+        component={PublicProfileScreen}
+        options={{ title: t('publicProfile.title') }}
       />
     </MessagesStack.Navigator>
   );
@@ -91,7 +99,31 @@ function BusinessGigsNavigator() {
         component={PostGigScreen}
         options={{ title: t('nav.postGig'), presentation: 'modal' }}
       />
+      <BusinessStack.Screen
+        name="PublicProfile"
+        component={PublicProfileScreen}
+        options={{ title: t('publicProfile.title') }}
+      />
     </BusinessStack.Navigator>
+  );
+}
+
+// The feed tab is a stack (like ProfileTab since T08) so a business name on a
+// card can open that business's public profile.
+function BrowseNavigator() {
+  return (
+    <BrowseStack.Navigator>
+      <BrowseStack.Screen
+        name="BrowseGigs"
+        component={BrowseGigsScreen}
+        options={{ title: t('nav.browseGigs') }}
+      />
+      <BrowseStack.Screen
+        name="PublicProfile"
+        component={PublicProfileScreen}
+        options={{ title: t('publicProfile.title') }}
+      />
+    </BrowseStack.Navigator>
   );
 }
 
@@ -174,9 +206,10 @@ export default function RootNavigator() {
   return (
     <FreelancerTab.Navigator screenOptions={{ tabBarActiveTintColor: colors.primary }}>
       <FreelancerTab.Screen
-        name="BrowseGigs"
-        component={BrowseGigsScreen}
+        name="BrowseTab"
+        component={BrowseNavigator}
         options={{
+          headerShown: false,
           title: t('nav.browseGigs'),
           tabBarIcon: ({ color, size }) => (
             <Ionicons name="search-outline" color={color} size={size} />

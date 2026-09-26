@@ -1,14 +1,17 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { FlatList, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useAuth } from '../../context/AuthContext';
 import { formatDate, t } from '../../i18n';
 import { maybeAskForPush } from '../../lib/push';
 import { friendlyError } from '../../lib/errors';
 import { CATEGORIES, categoryLabel } from '../../lib/categories';
 import { DISTRICTS, districtLabel } from '../../lib/districts';
+import { useRatings } from '../../lib/ratings';
 import { supabase } from '../../lib/supabase';
 import { colors, fontSizes, radii, spacing } from '../../theme';
-import type { District, FeedGig, FeedRow, GigCategory } from '../../types/models';
+import type { District, FeedGig, FeedRow, GigCategory, ProfileRating } from '../../types/models';
+import type { BrowseStackParamList } from '../../types/navigation';
 import Button from '../../components/Button';
 import Chip from '../../components/Chip';
 import EmptyState from '../../components/EmptyState';
@@ -17,6 +20,9 @@ import GigFacts from '../../components/GigFacts';
 import LoadingView from '../../components/LoadingView';
 import SegmentedControl from '../../components/SegmentedControl';
 import MyApplicationsList from './MyApplicationsList';
+import { RatingInline } from '../../components/Stars';
+
+type Props = NativeStackScreenProps<BrowseStackParamList, 'BrowseGigs'>;
 
 /** Postgres unique_violation — the interest row already exists. */
 const UNIQUE_VIOLATION = '23505';
@@ -40,15 +46,25 @@ interface GigCardProps {
   gig: FeedGig;
   pending: boolean;
   onInterest: (gig: FeedGig) => void;
+  businessRating: ProfileRating | undefined;
+  onOpenBusiness: (businessId: string) => void;
 }
 
-function GigCard({ gig, pending, onInterest }: GigCardProps) {
+function GigCard({ gig, pending, onInterest, businessRating, onOpenBusiness }: GigCardProps) {
   return (
     <View style={styles.card}>
       <Text style={styles.cardTitle}>{gig.title}</Text>
-      <Text style={styles.cardMeta}>
-        {t('feed.meta', { category: categoryLabel(gig.category), business: gig.business_name })}
-      </Text>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityHint={t('publicProfile.openHint')}
+        onPress={() => onOpenBusiness(gig.business_id)}
+        style={({ pressed }) => [styles.cardMetaRow, pressed && styles.cardMetaPressed]}
+      >
+        <Text style={styles.cardMeta}>
+          {t('feed.meta', { category: categoryLabel(gig.category), business: gig.business_name })}
+        </Text>
+        <RatingInline rating={businessRating} style={styles.cardRating} />
+      </Pressable>
       <GigFacts gig={gig} />
       {gig.budget_note ? (
         <Text style={styles.cardSmall}>{t('feed.budget', { budget: gig.budget_note })}</Text>
@@ -77,7 +93,7 @@ function toFeedGig(row: FeedRow, myInterests: Set<string>): FeedGig {
   };
 }
 
-export default function BrowseGigsScreen() {
+export default function BrowseGigsScreen({ navigation }: Props) {
   const { profile } = useAuth();
   const freelancerId = profile ? profile.id : null;
 
@@ -145,6 +161,16 @@ export default function BrowseGigsScreen() {
   useEffect(() => {
     void load('initial');
   }, [load]);
+
+  // One query for every business on screen (T09).
+  const businessRatings = useRatings(gigs.map((gig) => gig.business_id));
+
+  const openBusiness = useCallback(
+    (businessId: string) => {
+      navigation.navigate('PublicProfile', { userId: businessId });
+    },
+    [navigation]
+  );
 
   const handleInterest = useCallback(
     async (gig: FeedGig): Promise<void> => {
@@ -286,7 +312,13 @@ export default function BrowseGigsScreen() {
         data={gigs}
         keyExtractor={(item) => item.id}
         renderItem={({ item }) => (
-          <GigCard gig={item} pending={pendingId === item.id} onInterest={handleInterest} />
+          <GigCard
+            gig={item}
+            pending={pendingId === item.id}
+            onInterest={handleInterest}
+            businessRating={businessRatings.get(item.business_id)}
+            onOpenBusiness={openBusiness}
+          />
         )}
         contentContainerStyle={styles.listContent}
         refreshControl={
@@ -339,6 +371,9 @@ const styles = StyleSheet.create({
   },
   cardTitle: { fontSize: fontSizes.lg, fontWeight: '700', color: colors.text },
   cardMeta: { fontSize: fontSizes.md, color: colors.textMuted, marginTop: spacing.xs },
+  cardMetaRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm },
+  cardMetaPressed: { opacity: 0.7 },
+  cardRating: { marginTop: spacing.xs },
   cardSmall: { fontSize: fontSizes.sm, color: colors.textMuted, marginTop: spacing.xs },
   cardAction: { marginTop: spacing.md },
   centered: {

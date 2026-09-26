@@ -76,10 +76,11 @@ export interface FeedRow extends Gig {
   profiles: { full_name: string } | null;
 }
 
-/** interests.select('id, created_at, profiles:freelancer_id(full_name)') — gig detail */
+/** interests.select('id, created_at, freelancer_id, profiles:freelancer_id(full_name)') — gig detail */
 export interface InterestRow {
   id: string;
   created_at: string;
+  freelancer_id: string;
   profiles: { full_name: string } | null;
 }
 

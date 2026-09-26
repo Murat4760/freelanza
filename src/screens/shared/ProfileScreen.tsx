@@ -4,7 +4,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { useAuth } from '../../context/AuthContext';
 import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { formatDate, t } from '../../i18n';
+import { t } from '../../i18n';
 import { districtLabel } from '../../lib/districts';
 import { friendlyError } from '../../lib/errors';
 import { supabase } from '../../lib/supabase';
@@ -15,55 +15,10 @@ import Badge from '../../components/Badge';
 import Button from '../../components/Button';
 import EmptyState from '../../components/EmptyState';
 import ErrorText from '../../components/ErrorText';
-
-function Stars({ rating, size = 14 }: { rating: number; size?: number }) {
-  return (
-    <View style={styles.starsRow}>
-      {[1, 2, 3, 4, 5].map((n) => (
-        <Ionicons
-          key={n}
-          name={n <= Math.round(rating) ? 'star' : 'star-outline'}
-          size={size}
-          color={colors.primary}
-        />
-      ))}
-    </View>
-  );
-}
-
-function ReviewItem({ review }: { review: ReviewRow }) {
-  return (
-    <View style={styles.reviewCard}>
-      <View style={styles.reviewHeader}>
-        <Text style={styles.reviewerName}>
-          {review.profiles?.full_name ?? t('profile.someone')}
-        </Text>
-        <Text style={styles.muted}>{formatDate(review.created_at)}</Text>
-      </View>
-      <Stars rating={review.rating} />
-      {review.comment ? <Text style={styles.reviewComment}>{review.comment}</Text> : null}
-    </View>
-  );
-}
-
-/**
- * "Aysel Mammadova" -> "AM", "Aysel" -> "A", "Kerem Doğan (demo)" -> "KD".
- * Tokens fully wrapped in parentheses (e.g. the "(demo)" suffix on seeded
- * test accounts) are dropped so they don't get treated as a surname and
- * leak a stray "(" into the initial.
- */
-function initials(fullName: string): string {
-  const parts = fullName
-    .trim()
-    .split(/\s+/)
-    .filter((part) => part.length > 0 && !/^\(.*\)$/.test(part));
-  const picked = parts.length > 1 ? parts.slice(0, 1).concat(parts.slice(-1)) : parts.slice(0, 1);
-  const letters = picked
-    .map((part) => part.charAt(0))
-    .join('')
-    .toUpperCase();
-  return letters || '?';
-}
+import ReviewItem from '../../components/ReviewItem';
+import Stars from '../../components/Stars';
+import { initials } from '../../lib/initials';
+import { formatRating } from '../../lib/ratings';
 
 type Props = NativeStackScreenProps<ProfileStackParamList, 'Profile'>;
 
@@ -145,7 +100,7 @@ export default function ProfileScreen({ navigation }: Props) {
                       ? 'profile.ratingSummary.one'
                       : 'profile.ratingSummary.other',
                     {
-                      rating: (rating.average_rating ?? 0).toFixed(1),
+                      rating: formatRating(rating.average_rating ?? 0),
                       count: rating.review_count,
                     }
                   )}
@@ -306,7 +261,6 @@ const styles = StyleSheet.create({
   },
   ratingText: { fontSize: fontSizes.sm, color: colors.textMuted },
   noRatingText: { fontSize: fontSizes.sm, color: colors.textMuted, marginTop: spacing.sm },
-  starsRow: { flexDirection: 'row', gap: 2 },
   sectionHeader: {
     marginTop: spacing.lg,
     marginBottom: spacing.sm,
@@ -314,26 +268,4 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: colors.text,
   },
-  reviewCard: {
-    backgroundColor: colors.card,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radii.md,
-    padding: spacing.md,
-    marginBottom: spacing.sm,
-  },
-  reviewHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: spacing.xs,
-  },
-  reviewerName: { fontSize: fontSizes.md, fontWeight: '700', color: colors.text },
-  reviewComment: {
-    marginTop: spacing.xs,
-    fontSize: fontSizes.sm,
-    color: colors.text,
-    lineHeight: fontSizes.sm * 1.4,
-  },
-  muted: { fontSize: fontSizes.sm, color: colors.textMuted },
 });

@@ -1,39 +1,59 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import Badge from '../../components/Badge';
 import Button from '../../components/Button';
 import ErrorText from '../../components/ErrorText';
 import LoadingView from '../../components/LoadingView';
+import { RatingInline } from '../../components/Stars';
 import { formatDate, t } from '../../i18n';
 import { categoryLabel } from '../../lib/categories';
 import { friendlyError } from '../../lib/errors';
+
+import { useRatings } from '../../lib/ratings';
 import { supabase } from '../../lib/supabase';
 import { colors, fontSizes, radii, spacing } from '../../theme';
-import type { Gig, InterestRow } from '../../types/models';
+import type { Gig, InterestRow, ProfileRating } from '../../types/models';
 import type { BusinessStackParamList } from '../../types/navigation';
 
 type Props = NativeStackScreenProps<BusinessStackParamList, 'GigDetail'>;
 
-function InterestItem({ interest }: { interest: InterestRow }) {
+function InterestItem({
+  interest,
+  rating,
+  onPress,
+}: {
+  interest: InterestRow;
+  rating: ProfileRating | undefined;
+  onPress: (interest: InterestRow) => void;
+}) {
   return (
-    <View style={styles.interestRow}>
+    <Pressable
+      accessibilityRole="button"
+      accessibilityHint={t('publicProfile.openHint')}
+      onPress={() => onPress(interest)}
+      style={({ pressed }) => [styles.interestRow, pressed && styles.interestRowPressed]}
+    >
       <Ionicons name="person-circle-outline" size={22} color={colors.textMuted} />
       <View style={styles.interestBody}>
         {/* V1 shows names only — contact details are a future feature. */}
-        <Text style={styles.interestName}>
-          {interest.profiles?.full_name ?? t('gigDetail.freelancerFallback')}
-        </Text>
+        <View style={styles.interestNameRow}>
+          <Text style={styles.interestName}>
+            {interest.profiles?.full_name ?? t('gigDetail.freelancerFallback')}
+          </Text>
+          <RatingInline rating={rating} />
+        </View>
         <Text style={styles.muted}>
           {t('gigDetail.interestedOn', { date: formatDate(interest.created_at) })}
         </Text>
       </View>
-    </View>
+      <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
+    </Pressable>
   );
 }
 
-export default function GigDetailScreen({ route }: Props) {
+export default function GigDetailScreen({ route, navigation }: Props) {
   const { gigId } = route.params;
   const [gig, setGig] = useState<Gig | null>(null);
   const [interests, setInterests] = useState<InterestRow[]>([]);
@@ -49,7 +69,7 @@ export default function GigDetailScreen({ route }: Props) {
       supabase.from('gigs').select('*').eq('id', gigId).single(),
       supabase
         .from('interests')
-        .select('id, created_at, profiles:freelancer_id(full_name)')
+        .select('id, created_at, freelancer_id, profiles:freelancer_id(full_name)')
         .eq('gig_id', gigId)
         .order('created_at', { ascending: false }),
     ]);
@@ -71,6 +91,15 @@ export default function GigDetailScreen({ route }: Props) {
   useEffect(() => {
     void load();
   }, [load]);
+
+  const ratings = useRatings(interests.map((interest) => interest.freelancer_id));
+
+  const openApplicant = useCallback(
+    (interest: InterestRow) => {
+      navigation.navigate('PublicProfile', { userId: interest.freelancer_id, gigId });
+    },
+    [gigId, navigation]
+  );
 
   const closeGig = useCallback(async (): Promise<void> => {
     setClosing(true);
@@ -147,7 +176,14 @@ export default function GigDetailScreen({ route }: Props) {
       {interests.length === 0 ? (
         <Text style={styles.muted}>{t('gigDetail.noInterest')}</Text>
       ) : (
-        interests.map((interest) => <InterestItem key={interest.id} interest={interest} />)
+        interests.map((interest) => (
+          <InterestItem
+            key={interest.id}
+            interest={interest}
+            rating={ratings.get(interest.freelancer_id)}
+            onPress={openApplicant}
+          />
+        ))
       )}
 
       {gig.status === 'open' ? (
@@ -227,8 +263,17 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: colors.border,
   },
+  interestRowPressed: {
+    opacity: 0.7,
+  },
   interestBody: {
     flex: 1,
+  },
+  interestNameRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: spacing.sm,
   },
   interestName: {
     fontSize: fontSizes.md,

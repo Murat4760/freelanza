@@ -14,6 +14,8 @@ import type { JobCompletion, Message } from '../../types/models';
 import type { MessagesStackParamList } from '../../types/navigation';
 import Button from '../../components/Button';
 import ChatInput from '../../components/ChatInput';
+
+import ChatHeaderTitle from '../../components/ChatHeaderTitle';
 import ErrorText from '../../components/ErrorText';
 import LoadingView from '../../components/LoadingView';
 
@@ -81,8 +83,19 @@ export default function ChatThreadScreen({ route, navigation }: Props) {
   const [confirmModalVisible, setConfirmModalVisible] = useState(false);
 
   useEffect(() => {
-    navigation.setOptions({ title: gigTitle });
-  }, [navigation, gigTitle]);
+    navigation.setOptions({
+      title: gigTitle,
+      // T09: tap the title to open the other person's public profile.
+      headerTitle: () => (
+        <ChatHeaderTitle
+          gigTitle={gigTitle}
+          otherPartyId={otherPartyId}
+          otherPartyName={otherPartyName}
+          onPress={() => navigation.navigate('PublicProfile', { userId: otherPartyId })}
+        />
+      ),
+    });
+  }, [navigation, gigTitle, otherPartyId, otherPartyName]);
 
   // Mirrors `messages` so a refetch knows which rows were already shown when
   // it started (see mergeFetched).

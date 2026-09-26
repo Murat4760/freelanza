@@ -184,6 +184,23 @@ const en: Record<TranslationKey, string> = {
   'push.askAllow': 'Turn on',
 
   // --- public profile + ratings (T09) ---
+  'rating.inline': '{rating} · {count}',
+  'rating.a11y.one': 'Rated {rating} out of 5, {count} review',
+  'rating.a11y.other': 'Rated {rating} out of 5, {count} reviews',
+  'publicProfile.title': 'Profile',
+  'publicProfile.openHint': 'Opens their profile',
+  'publicProfile.reviews': 'Reviews',
+  'publicProfile.noReviewsMessage': "People they've finished a job with leave their reviews here.",
+  'publicProfile.sendMessage': 'Send message',
+  'publicProfile.noConversation':
+    "We couldn't find a chat with this person. Refresh Messages and try again.",
+  'publicProfile.instagramA11y': 'Open @{handle} on Instagram',
+  'publicProfile.instagramFailed': "We couldn't open Instagram. Try again in a moment.",
+  'publicProfile.loadFailedTitle': "We couldn't load this profile",
+  'publicProfile.notFoundTitle': 'Profile not found',
+  'publicProfile.notFoundMessage': 'This user is no longer available.',
+  'publicProfile.deletedTitle': 'This account was deleted',
+  'publicProfile.deletedMessage': 'This user deleted their account, so their profile is no longer shown.',
 
   // --- report + block (T12) ---
 
