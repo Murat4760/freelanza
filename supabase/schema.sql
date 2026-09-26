@@ -744,6 +744,27 @@ create index gigs_open_district_created_idx on public.gigs (district, created_at
 -- disappearing.
 
 create or replace function public.has_applied_to_gig(p_gig_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select exists (
+    select 1 from public.interests i
+    where i.gig_id = p_gig_id
+      and i.freelancer_id = auth.uid()
+  );
+$$;
+
+-- The policy is evaluated as the caller, so authenticated needs EXECUTE.
+-- Called as an RPC it only reveals the caller's own application status.
+revoke all on function public.has_applied_to_gig(uuid) from public, anon;
+grant execute on function public.has_applied_to_gig(uuid) to authenticated;
+
+create policy "gigs_sel_applied" on public.gigs
+  for select to authenticated
+  using (public.has_applied_to_gig(id));
 
 -- ===========================================================================
 -- T12 — report + block
@@ -855,21 +876,6 @@ security definer
 set search_path = public
 as $$
   select exists (
-    select 1 from public.interests i
-    where i.gig_id = p_gig_id
-      and i.freelancer_id = auth.uid()
-  );
-$$;
-
--- The policy is evaluated as the caller, so authenticated needs EXECUTE.
--- Called as an RPC it only reveals the caller's own application status.
-revoke all on function public.has_applied_to_gig(uuid) from public, anon;
-grant execute on function public.has_applied_to_gig(uuid) to authenticated;
-
-create policy "gigs_sel_applied" on public.gigs
-  for select to authenticated
-  using (public.has_applied_to_gig(id));
-
     select 1 from public.blocks b
     where (b.blocker_id = auth.uid() and b.blocked_id = p_other)
        or (b.blocker_id = p_other and b.blocked_id = auth.uid())
