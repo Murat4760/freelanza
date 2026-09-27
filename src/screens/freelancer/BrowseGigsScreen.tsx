@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View, type FlatList } from 'react-native';
+import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View, type FlatList } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useFocusEffect } from '@react-navigation/native';
@@ -38,6 +38,13 @@ import SegmentedControl from '../../components/SegmentedControl';
 import { toast } from '../../components/Toast';
 import MyApplicationsList from './MyApplicationsList';
 import { RatingInline } from '../../components/Stars';
+
+/**
+ * T32 kill switch for the feed's pull-to-refresh. `true` = the pomegranate
+ * pull (T26); `false` = the stock RefreshControl, in case the custom gesture
+ * misbehaves on a real Android device. Nothing else changes either way.
+ */
+const USE_POMEGRANATE_REFRESH = true;
 
 type Props = NativeStackScreenProps<BrowseStackParamList, 'BrowseGigs'>;
 
@@ -294,6 +301,53 @@ export default function BrowseGigsScreen({ navigation }: Props) {
 
   if (!profile) return null;
 
+  const feedList = (
+    <Animated.FlatList
+      ref={listRef}
+      data={gigs}
+      keyExtractor={(item) => item.id}
+      renderItem={({ item }) => (
+        <GigCard
+          gig={item}
+          onOpen={openSheet}
+          businessRating={businessRatings.get(item.business_id)}
+          onOpenBusiness={openBusiness}
+        />
+      )}
+      contentContainerStyle={styles.listContent}
+      onScroll={onListScroll}
+      scrollEventThrottle={16}
+      overScrollMode={USE_POMEGRANATE_REFRESH ? 'never' : 'auto'}
+      refreshControl={
+        USE_POMEGRANATE_REFRESH ? undefined : (
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={refresh}
+            tintColor={colors.primary}
+            colors={[colors.primary]}
+          />
+        )
+      }
+      ListEmptyComponent={
+        <View style={styles.emptyWrap}>
+          {filtered ? (
+            <EmptyState
+              title={t('feed.emptyFilteredTitle')}
+              message={t('feed.emptyFilteredMessage')}
+              actionLabel={t('feed.clearFilters')}
+              onAction={() => applyFilters({ category: null, district: null })}
+            />
+          ) : (
+            <EmptyState
+              title={t('feed.emptyTitle')}
+              message={t('feed.emptyMessage')}
+            />
+          )}
+        </View>
+      }
+    />
+  );
+
   const viewSwitch = (
     <View style={styles.viewSwitch}>
       <SegmentedControl
@@ -388,47 +442,18 @@ export default function BrowseGigsScreen({ navigation }: Props) {
           ))}
         </ScrollView>
       </View>
-      <PomegranateRefresh
-        refreshing={refreshing}
-        onRefresh={refresh}
-        scrollY={scrollY}
-        listRef={listRef}
-      >
-        <Animated.FlatList
-          ref={listRef}
-          data={gigs}
-          keyExtractor={(item) => item.id}
-          renderItem={({ item }) => (
-            <GigCard
-              gig={item}
-              onOpen={openSheet}
-              businessRating={businessRatings.get(item.business_id)}
-              onOpenBusiness={openBusiness}
-            />
-          )}
-          contentContainerStyle={styles.listContent}
-          onScroll={onListScroll}
-          scrollEventThrottle={16}
-          overScrollMode="never"
-          ListEmptyComponent={
-            <View style={styles.emptyWrap}>
-              {filtered ? (
-                <EmptyState
-                  title={t('feed.emptyFilteredTitle')}
-                  message={t('feed.emptyFilteredMessage')}
-                  actionLabel={t('feed.clearFilters')}
-                  onAction={() => applyFilters({ category: null, district: null })}
-                />
-              ) : (
-                <EmptyState
-                  title={t('feed.emptyTitle')}
-                  message={t('feed.emptyMessage')}
-                />
-              )}
-            </View>
-          }
-        />
-      </PomegranateRefresh>
+      {USE_POMEGRANATE_REFRESH ? (
+        <PomegranateRefresh
+          refreshing={refreshing}
+          onRefresh={refresh}
+          scrollY={scrollY}
+          listRef={listRef}
+        >
+          {feedList}
+        </PomegranateRefresh>
+      ) : (
+        feedList
+      )}
       <GigSheet
         gig={sheetGig}
         pending={sheetGig !== null && pendingId === sheetGig.id}
