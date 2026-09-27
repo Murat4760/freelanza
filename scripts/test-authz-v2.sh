@@ -657,5 +657,67 @@ LEN=$(json_array_len "$RES")
 check "other users' job_completions stay hidden despite the ticker" "$OK" "response: $RES"
 
 echo
+echo "== Deleted accounts: a still-valid token can't read or write (T30) =="
+
+# Seeded by scripts/seed-demo-data.sql: a freelancer whose profile has
+# deleted_at set but whose login is NOT banned, i.e. exactly the state of a
+# real deleted account's access token during its last <= 1 h of validity.
+DELETED_EMAIL="silinmis.demo@freelanza.demo"
+DELETED_LOGIN=$(login "$DELETED_EMAIL" "$DEMO_PASSWORD")
+DELETED_TOKEN=$(json_get "$DELETED_LOGIN" "access_token")
+deleted_call() { curl -s --max-time 15 -H "apikey: $ANON_KEY" -H "Authorization: Bearer $DELETED_TOKEN" -H "Content-Type: application/json" "$@"; }
+
+if [ -z "$DELETED_TOKEN" ]; then
+  check "deleted demo account can log in (re-run scripts/seed-demo-data.sql)" fail "response: $DELETED_LOGIN"
+else
+  DELETED_ID=$(jwt_sub "$DELETED_TOKEN")
+
+  # 1. Reads return nothing: profiles (incl. its own row), the open feed, chats, the ticker.
+  for path in "profiles?select=id&limit=1" "profiles?id=eq.$DELETED_ID&select=id" "gigs?select=id&limit=1" \
+              "conversation_summaries?select=conversation_id&limit=1" "reviews?select=id&limit=1"; do
+    RES=$(deleted_call "$SUPABASE_URL/rest/v1/$path")
+    [ "$(json_array_len "$RES")" = "0" ] && OK=pass || OK=fail
+    check "deleted user reads nothing: $path" "$OK" "response: $RES"
+  done
+  RES=$(deleted_call -X POST "$SUPABASE_URL/rest/v1/rpc/recent_completed_jobs" -d '{}')
+  [ "$(json_array_len "$RES")" = "0" ] && OK=pass || OK=fail
+  check "deleted user gets an empty recent-jobs ticker" "$OK" "response: $RES"
+
+  # 2. Can't restore its blanked profile.
+  RES=$(deleted_call -X PATCH "$SUPABASE_URL/rest/v1/profiles?id=eq.$DELETED_ID" -H "Prefer: return=representation" -d '{"full_name":"Geri geldim","bio":"x"}')
+  LEN=$(json_array_len "$RES"); CODE=$(json_get "$RES" "code")
+  [ "$LEN" = "0" ] || [ -n "$CODE" ] && OK=pass || OK=fail
+  check "deleted user cannot edit its own profile back" "$OK" "response: $RES"
+
+  # 3. Can't apply to a gig, report someone, or block someone.
+  BODY=$(node -e 'process.stdout.write(JSON.stringify({gig_id:process.argv[1],freelancer_id:process.argv[2]}))' "$GIG_ID" "$DELETED_ID")
+  RES=$(deleted_call -X POST "$SUPABASE_URL/rest/v1/interests" -H "Prefer: return=representation" -d "$BODY")
+  [ -n "$(json_get "$RES" "code")" ] && OK=pass || OK=fail
+  check "deleted user cannot apply to a gig" "$OK" "response: $RES"
+  BODY=$(node -e 'process.stdout.write(JSON.stringify({reporter_id:process.argv[1],reported_user_id:process.argv[2],reason:"x"}))' "$DELETED_ID" "$BIZ_ID")
+  RES=$(deleted_call -X POST "$SUPABASE_URL/rest/v1/reports" -d "$BODY")
+  [ -n "$(json_get "$RES" "code")" ] && OK=pass || OK=fail
+  check "deleted user cannot file a report" "$OK" "response: $RES"
+  BODY=$(node -e 'process.stdout.write(JSON.stringify({blocker_id:process.argv[1],blocked_id:process.argv[2]}))' "$DELETED_ID" "$BIZ_ID")
+  RES=$(deleted_call -X POST "$SUPABASE_URL/rest/v1/blocks" -d "$BODY")
+  [ -n "$(json_get "$RES" "code")" ] && OK=pass || OK=fail
+  check "deleted user cannot block someone" "$OK" "response: $RES"
+
+  # 4. SECURITY DEFINER writers refuse it (they bypass RLS, so they check themselves).
+  RES=$(deleted_call -X POST "$SUPABASE_URL/rest/v1/rpc/register_push_token" -d '{"p_token":"ExponentPushToken[t30-deleted]","p_platform":"android"}')
+  [ "$(json_get "$RES" "code")" = "42501" ] && OK=pass || OK=fail
+  check "deleted user cannot register a push token (42501)" "$OK" "response: $RES"
+  BODY=$(node -e 'process.stdout.write(JSON.stringify({p_conversation_id:process.argv[1]}))' "$CONV_ID")
+  RES=$(deleted_call -X POST "$SUPABASE_URL/rest/v1/rpc/mark_conversation_read" -d "$BODY")
+  [ "$(json_get "$RES" "code")" = "42501" ] && OK=pass || OK=fail
+  check "deleted user cannot call mark_conversation_read (42501)" "$OK" "response: $RES"
+
+  # 5. Control: an active user is unaffected by the new restrictive policies.
+  RES=$(attacker_call "$SUPABASE_URL/rest/v1/profiles?id=eq.$DELETED_ID&select=full_name")
+  [ "$(json_array_len "$RES")" = "1" ] && OK=pass || OK=fail
+  check "active users still see the deleted user's anonymized profile (happy path)" "$OK" "response: $RES"
+fi
+
+echo
 echo "== Summary: $PASS passed, $FAIL failed =="
 [ "$FAIL" -eq 0 ]

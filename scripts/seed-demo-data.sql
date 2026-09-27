@@ -12,7 +12,8 @@
 -- It's safe to run more than once — every insert is ON CONFLICT DO NOTHING,
 -- keyed on the fixed ids/emails below.
 --
--- All 9 seed accounts share one password: DemoPass123!
+-- All 10 seed accounts share one password: DemoPass123! (the 10th, at the
+-- end of this file, is frozen in the "deleted" state for the T30 authz test)
 -- All emails are on the fake .demo TLD on purpose, so nothing here can ever
 -- land in a real inbox (password reset, etc.) if someone ever triggers one.
 --
@@ -161,3 +162,40 @@ insert into public.interests (gig_id, freelancer_id) values
 on conflict (gig_id, freelancer_id) do nothing;
 -- Note: "Restoran müşterimiz için web sitesi yapımı" (gig 7) intentionally
 -- has zero interests, for a realistic mix.
+
+-- ---------------------------------------------------------------------------
+-- T30: one account frozen in the "deleted, token still valid" state, used by
+-- scripts/test-authz-v2.sh. A real deletion (delete-account Edge Function)
+-- also bans the login; this one is deliberately NOT banned, so the test can
+-- still get a fresh JWT and prove the database itself refuses a deleted user.
+-- Same password as the others. Name keeps "(demo)" so the cleanup block above
+-- removes it too.
+-- ---------------------------------------------------------------------------
+
+insert into auth.users (
+  id, instance_id, aud, role, email, encrypted_password, email_confirmed_at,
+  raw_app_meta_data, raw_user_meta_data, created_at, updated_at
+)
+values
+  ('3f0c2b9e-7d41-4a8e-9c55-1e2d3a4b5c6d', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'silinmis.demo@freelanza.demo', extensions.crypt('DemoPass123!', extensions.gen_salt('bf')), now(), '{"provider":"email","providers":["email"]}', '{}', now(), now())
+on conflict (id) do nothing;
+
+update auth.users set
+  confirmation_token = coalesce(confirmation_token, ''),
+  recovery_token = coalesce(recovery_token, ''),
+  email_change_token_new = coalesce(email_change_token_new, ''),
+  email_change = coalesce(email_change, ''),
+  reauthentication_token = coalesce(reauthentication_token, '')
+where email = 'silinmis.demo@freelanza.demo';
+
+insert into auth.identities (id, user_id, provider_id, provider, identity_data, created_at, updated_at)
+select gen_random_uuid(), u.id, u.id::text, 'email',
+       jsonb_build_object('sub', u.id::text, 'email', u.email, 'email_verified', true, 'phone_verified', false),
+       now(), now()
+from auth.users u
+where u.email = 'silinmis.demo@freelanza.demo'
+on conflict (provider_id, provider) do nothing;
+
+insert into public.profiles (id, role, full_name, deleted_at) values
+  ('3f0c2b9e-7d41-4a8e-9c55-1e2d3a4b5c6d', 'freelancer', 'Silinmiş kullanıcı (demo)', now())
+on conflict (id) do nothing;
