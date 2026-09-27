@@ -327,7 +327,7 @@ Status: `[ ]` todo · `[~]` in progress · `[x]` done (SHA) · `[!]` blocked (re
 
 ### Wrap-up
 
-- [~] **T29 Final audit** · needs: all tasks above are `[x]` or `[!]` (incl. T30–T32)
+- [x] **T29 Final audit** · needs: all tasks above are `[x]` or `[!]` (incl. T30–T32) · results in section 7
   - Run `tsc`, `expo-doctor` and `expo export`.
   - Grep for leftover hardcoded strings outside `src/i18n`, for any `service_role` / secret patterns, and for `console.log`.
   - Make sure `supabase/schema.sql` matches the migrations.
@@ -445,3 +445,39 @@ Already known before the loop starts:
 ---
 
 ## 7. Final report (written by the loop at Finish)
+
+**Nar launch — 27 Sep 2026.** Branch `claude/nar-launch-loop-h7s08g` → `master`, 50+ commits. Built by an orchestrator plus parallel agents in git worktrees (section 1b). Every task was verified with `tsc` + `expo export` before merging; every migration was applied to a local Postgres 16 with a Supabase shim, behaviour-tested as real users, and checked for `schema.sql` = migrations. **Nothing has run on a phone yet** — section 6 is the checklist.
+
+### Done
+- **Foundation:** T01 CLAUDE.md for the cloud workflow · T02 renamed to Nar (`com.muradguluzade.nar`), EAS profiles, splash · T03 full Turkish UI via `t()` (English fallback), `tr-TR` dates · T04 all native packages at once (+ `expo-dev-client`, `@gorhom/bottom-sheet`).
+- **P0 launch blockers:** T05 retry screen instead of RoleSelection when the profile can't load · T06 passwordless 6-digit email code · T07 conversations created by a DB trigger · T08 district/bio/Instagram/skills + edit profile (column-level grants) · T09 public profiles + visible ratings · T10 gig district/on-site/price, launch categories, templates, feed filters · T11 "Başvurularım" incl. closed gigs · T12 report + block (enforced in the DB) · T13 in-app account deletion (anonymize + ban) · T14 push notifications (Edge Function + Database Webhooks).
+- **P2:** T15 keyboard-safe chat, refetch on focus/foreground, `ChatInput`, `friendlyError` everywhere (no raw Postgres text reaches users).
+- **P3 motion:** T16a motion tokens/haptics/Seeds/toast · T17 gig bottom sheet · T18 interested check-pill + seed burst · T21 live chat (bubbles, send button, typing seeds, rolling badge) · T22 hold-to-confirm + confetti · T23 draggable star rating · T24 animated tab bar · T25 role doors · T26 pomegranate pull-to-refresh · T27 recent-jobs ticker.
+- **Pre-launch hardening:** T30 deleted users' still-valid tokens can't read or write anything (restrictive RLS + guarded RPCs) · T31 `expo-updates` (runtimeVersion = appVersion, channels per profile) · T32 one-constant fallback from the pomegranate to `RefreshControl`.
+
+### Deferred `[!]` — post-beta (Murad's call, 27 Sep)
+T16b (ErrorText → toasts), T19 (staggered lists), T20 (skeletons), T28 (heading typeface). All cosmetic; nothing depends on them.
+
+### T29 audit
+- `tsc --noEmit` ✅ · `expo export --platform android` ✅ · `expo install --check` ✅ (offline) · `expo-doctor` 16/18 — the 2 failures need `api.expo.dev`, which the container proxy blocks.
+- `schema.sql` vs migrations: identical (`pg_dump` diff on a fresh DB each).
+- Hardcoded strings outside `src/i18n`: none (only the brand name "Nar", district names stored as DB values, and comments).
+- Secrets: no keys or secret files tracked; `service_role` appears only in comments and in the Edge Functions' `Deno.env` reads.
+- `console.*`: one `__DEV__`-only warn in `src/lib/push.ts`; server-side `console.error` in the Edge Functions (Supabase function logs). No stray `console.log`.
+- `EXPO_TOKEN` not set → no preview build started.
+
+### Still open for Murad (details + exact commands in section 5)
+1. Apply the 8 migrations in filename order: `…130000_conversation_trigger`, `…130100_profile_fields`, `…130200_push_tokens`, `…130300_gig_fields`, `…130400_my_applications`, `…130500_reports_blocks`, `…130600_recent_jobs_view`, `20260927120000_deny_deleted_users`. Re-run `scripts/seed-demo-data.sql`, then `./scripts/test-authz-v2.sh` → 0 failures.
+2. Email code login: `{{ .Token }}` in the "Magic Link" and "Confirm signup" templates, OTP length 6, **custom SMTP**.
+3. Edge Functions: `notify` (+ `NOTIFY_WEBHOOK_SECRET` + the two Database Webhooks) and `delete-account`.
+4. `eas init` → EAS env vars for Supabase (3 environments) → Firebase + FCM V1 key → `eas update:configure` → build the dev client.
+5. Play Console: account-deletion web page URL, privacy policy + KVKK notice, 12+ testers for 14 days.
+6. Wipe the demo accounts (incl. the deleted test account) before the public launch.
+
+### Known risks / follow-ups
+- **T26 pomegranate** is the riskiest piece on real Android. If it misbehaves: `USE_POMEGRANATE_REFRESH = false` (T32) and ship it with `eas update`.
+- **Typing indicator** uses a public Realtime broadcast channel: someone who knew a conversation UUID could see *that* someone is typing (never content). Private channels need Realtime RLS — a later DB change.
+- **Tab badge** can briefly count a message the open chat is still marking read; clears on leaving the chat.
+- **Behaviour changes to know:** Interested now lives in the gig sheet (not on the card); role cards choose, the Continue button submits; a chat for a gig closed after you applied stays in Mesajlar marked closed.
+- **Turkish copy** is informal "sen" throughout — check it reads right for older shop owners.
+- `AGENTS.md` still points at Expo v57 docs while the app is SDK 54 (flagged, not changed).
