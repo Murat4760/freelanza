@@ -1,1 +1,6 @@
 project_id = "pknvqspnqmxfoyfzkzzi"
+
+[functions.notify]
+# Called by Database Webhooks, which send no user JWT. The function checks
+# the x-webhook-secret header against NOTIFY_WEBHOOK_SECRET instead.
+verify_jwt = false

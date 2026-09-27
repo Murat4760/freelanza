@@ -1,47 +1,139 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { FlatList, RefreshControl, StyleSheet, Text, View } from 'react-native';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View, type FlatList } from 'react-native';
+import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { useFocusEffect } from '@react-navigation/native';
+import Animated, {
+  useAnimatedRef,
+  useAnimatedScrollHandler,
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withSpring,
+  withTiming,
+} from 'react-native-reanimated';
 import { useAuth } from '../../context/AuthContext';
-import { categoryLabel } from '../../lib/categories';
-import { ensureConversation } from '../../lib/conversations';
+import { formatDate, t } from '../../i18n';
+import { maybeAskForPush } from '../../lib/push';
+import { friendlyError } from '../../lib/errors';
+import { CATEGORIES, categoryLabel } from '../../lib/categories';
+import { DISTRICTS, districtLabel } from '../../lib/districts';
+import { useRatings } from '../../lib/ratings';
 import { supabase } from '../../lib/supabase';
+import { durations, fadeTiming, springs } from '../../motion';
 import { colors, fontSizes, radii, spacing } from '../../theme';
-import type { FeedGig, FeedRow } from '../../types/models';
+import type { District, FeedGig, FeedRow, GigCategory, ProfileRating } from '../../types/models';
+import type { BrowseStackParamList } from '../../types/navigation';
+import Badge from '../../components/Badge';
 import Button from '../../components/Button';
+import Chip from '../../components/Chip';
 import EmptyState from '../../components/EmptyState';
 import ErrorText from '../../components/ErrorText';
+import GigFacts from '../../components/GigFacts';
+import GigSheet from '../../components/GigSheet';
 import LoadingView from '../../components/LoadingView';
+import PomegranateRefresh from '../../components/PomegranateRefresh';
+import RecentJobsTicker from '../../components/RecentJobsTicker';
+import SegmentedControl from '../../components/SegmentedControl';
+import { toast } from '../../components/Toast';
+import MyApplicationsList from './MyApplicationsList';
+import { RatingInline } from '../../components/Stars';
+
+/**
+ * T32 kill switch for the feed's pull-to-refresh. `true` = the pomegranate
+ * pull (T26); `false` = the stock RefreshControl, in case the custom gesture
+ * misbehaves on a real Android device. Nothing else changes either way.
+ */
+const USE_POMEGRANATE_REFRESH = true;
+
+type Props = NativeStackScreenProps<BrowseStackParamList, 'BrowseGigs'>;
 
 /** Postgres unique_violation — the interest row already exists. */
 const UNIQUE_VIOLATION = '23505';
 
-interface GigCardProps {
-  gig: FeedGig;
-  pending: boolean;
-  onInterest: (gig: FeedGig) => void;
+type BrowseView = 'open' | 'applications';
+
+interface FeedFilters {
+  category: GigCategory | null;
+  district: District | null;
 }
 
-function GigCard({ gig, pending, onInterest }: GigCardProps) {
+/** Server-side feed filters as an `.match()` object; empty = no filter. */
+function filterMatch({ category, district }: FeedFilters): Record<string, string> {
+  const match: Record<string, string> = {};
+  if (category) match.category = category;
+  if (district) match.district = district;
+  return match;
+}
+
+interface GigCardProps {
+  gig: FeedGig;
+  onOpen: (gig: FeedGig) => void;
+  businessRating: ProfileRating | undefined;
+  onOpenBusiness: (businessId: string) => void;
+}
+
+const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
+const CARD_PRESSED_SCALE = 0.97;
+const CARD_PRESSED_OPACITY = 0.85;
+const pressFade = { ...fadeTiming, duration: durations.fast };
+
+// The whole card opens the detail sheet (T17), where the Interested button
+// lives. Pressed, it springs down to 0.97; reduced motion dims it instead.
+function GigCard({ gig, onOpen, businessRating, onOpenBusiness }: GigCardProps) {
+  const reduced = useReducedMotion();
+  const pressed = useSharedValue(0);
+  const pressStyle = useAnimatedStyle(() =>
+    reduced
+      ? { opacity: 1 - (1 - CARD_PRESSED_OPACITY) * pressed.value }
+      : { transform: [{ scale: 1 - (1 - CARD_PRESSED_SCALE) * pressed.value }] }
+  );
+  const animatePress = useCallback(
+    (to: number) => {
+      pressed.value = reduced ? withTiming(to, pressFade) : withSpring(to, springs.ui);
+    },
+    [pressed, reduced]
+  );
+
   return (
-    <View style={styles.card}>
+    <AnimatedPressable
+      accessibilityRole="button"
+      accessibilityHint={t('feed.cardHint')}
+      onPress={() => onOpen(gig)}
+      onPressIn={() => animatePress(1)}
+      onPressOut={() => animatePress(0)}
+      style={[styles.card, pressStyle]}
+    >
       <Text style={styles.cardTitle}>{gig.title}</Text>
-      <Text style={styles.cardMeta}>
-        {categoryLabel(gig.category) + ' · by ' + gig.business_name}
-      </Text>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityHint={t('publicProfile.openHint')}
+        onPress={() => onOpenBusiness(gig.business_id)}
+        style={({ pressed }) => [styles.cardMetaRow, pressed && styles.cardMetaPressed]}
+      >
+        <Text style={styles.cardMeta}>
+          {t('feed.meta', { category: categoryLabel(gig.category), business: gig.business_name })}
+        </Text>
+        <RatingInline rating={businessRating} style={styles.cardRating} />
+      </Pressable>
+      <GigFacts gig={gig} />
       {gig.budget_note ? (
-        <Text style={styles.cardSmall}>{'Est. budget: ' + gig.budget_note}</Text>
+        <Text style={styles.cardSmall}>{t('feed.budget', { budget: gig.budget_note })}</Text>
       ) : null}
       <Text style={styles.cardSmall}>
-        {'Posted ' + new Date(gig.created_at).toLocaleDateString()}
+        {t('feed.postedOn', { date: formatDate(gig.created_at) })}
       </Text>
-      <Button
-        title={gig.interested ? 'Interested ✓' : "I'm Interested"}
-        variant={gig.interested ? 'secondary' : 'primary'}
-        disabled={gig.interested}
-        loading={pending}
-        onPress={() => onInterest(gig)}
-        style={styles.cardAction}
-      />
-    </View>
+      <Text style={styles.cardDescription} numberOfLines={2}>
+        {gig.description}
+      </Text>
+      <View style={styles.cardFooter}>
+        {gig.interested ? <Badge label={t('feed.interestedDone')} tone="open" /> : <View />}
+        <View style={styles.cardMore}>
+          <Text style={styles.cardMoreText}>{t('feed.details')}</Text>
+          <Ionicons name="chevron-forward" size={16} color={colors.primary} />
+        </View>
+      </View>
+    </AnimatedPressable>
   );
 }
 
@@ -49,12 +141,12 @@ function toFeedGig(row: FeedRow, myInterests: Set<string>): FeedGig {
   const { profiles, ...gig } = row;
   return {
     ...gig,
-    business_name: profiles?.full_name ?? 'Business',
+    business_name: profiles?.full_name ?? t('feed.businessFallback'),
     interested: myInterests.has(gig.id),
   };
 }
 
-export default function BrowseGigsScreen() {
+export default function BrowseGigsScreen({ navigation }: Props) {
   const { profile } = useAuth();
   const freelancerId = profile ? profile.id : null;
 
@@ -71,10 +163,34 @@ export default function BrowseGigsScreen() {
   // that gap. (The DB unique constraint is still the real correctness
   // backstop — this only tightens the UX-level guard.)
   const pendingRef = useRef<string | null>(null);
+  // Filters live in state for the chips and in a ref for load(), so load
+  // keeps its [freelancerId] deps. A counter drops out-of-order responses
+  // when chips are tapped quickly.
+  const [filters, setFilters] = useState<FeedFilters>({ category: null, district: null });
+  const filtersRef = useRef<FeedFilters>(filters);
+  const loadRequestRef = useRef(0);
+  const [view, setView] = useState<BrowseView>('open');
+  // The gig open in the detail sheet. Looked up in `gigs` so the sheet sees
+  // the interested flag flip; cleared by the sheet once it has closed.
+  const [sheetGigId, setSheetGigId] = useState<string | null>(null);
+  // Pull-to-refresh (T26): the list's offset and ref feed the pomegranate.
+  const listRef = useAnimatedRef<FlatList<FeedGig>>();
+  const scrollY = useSharedValue(0);
+  const onListScroll = useAnimatedScrollHandler({
+    onScroll: (e) => {
+      scrollY.value = e.contentOffset.y;
+    },
+  });
+  const ownDistrict = profile?.district ?? null;
+  const districtOptions = useMemo<readonly District[]>(
+    () => (ownDistrict ? [ownDistrict, ...DISTRICTS.filter((d) => d !== ownDistrict)] : DISTRICTS),
+    [ownDistrict]
+  );
 
   const load = useCallback(
     async (mode: 'initial' | 'refresh'): Promise<void> => {
       if (!freelancerId) return;
+      const requestId = ++loadRequestRef.current;
       if (mode === 'refresh') setRefreshing(true);
       else setLoading(true);
 
@@ -83,13 +199,15 @@ export default function BrowseGigsScreen() {
           .from('gigs')
           .select('*, profiles:business_id(full_name)')
           .eq('status', 'open')
+          .match(filterMatch(filtersRef.current))
           .order('created_at', { ascending: false }),
         supabase.from('interests').select('gig_id').eq('freelancer_id', freelancerId),
       ]);
+      if (requestId !== loadRequestRef.current) return; // a newer load owns the screen
 
       const failure = feedResult.error ?? interestResult.error;
       if (failure) {
-        setError(failure.message);
+        setError(friendlyError(failure));
       } else {
         const rows = (feedResult.data ?? []) as unknown as FeedRow[];
         const mine = (interestResult.data ?? []) as unknown as { gig_id: string }[];
@@ -108,6 +226,16 @@ export default function BrowseGigsScreen() {
     void load('initial');
   }, [load]);
 
+  // One query for every business on screen (T09).
+  const businessRatings = useRatings(gigs.map((gig) => gig.business_id));
+
+  const openBusiness = useCallback(
+    (businessId: string) => {
+      navigation.navigate('PublicProfile', { userId: businessId });
+    },
+    [navigation]
+  );
+
   const handleInterest = useCallback(
     async (gig: FeedGig): Promise<void> => {
       if (!freelancerId || gig.interested || pendingRef.current !== null) return;
@@ -121,15 +249,16 @@ export default function BrowseGigsScreen() {
       // A unique violation means this freelancer already tapped Interested
       // (e.g. on another device) — the intended end state either way.
       if (insertError && insertError.code !== UNIQUE_VIOLATION) {
-        setError(insertError.message);
+        // A toast, not the error bar: the bar sits under the open sheet.
+        toast.error(friendlyError(insertError));
       } else {
         setGigs((current) =>
           current.map((item) => (item.id === gig.id ? { ...item, interested: true } : item))
         );
         setError(null);
-        // Best-effort: opens the messaging thread for this match. If this
-        // fails, ConversationsListScreen reconciles it on next load.
-        void ensureConversation(gig.id, gig.business_id, freelancerId);
+        // No client call needed for chat: the interests insert trigger
+        // (20260925130000_conversation_trigger.sql) opens the conversation.
+        void maybeAskForPush();
       }
 
       pendingRef.current = null;
@@ -138,7 +267,109 @@ export default function BrowseGigsScreen() {
     [freelancerId]
   );
 
+  const applyFilters = useCallback(
+    (next: FeedFilters): void => {
+      filtersRef.current = next;
+      setFilters(next);
+      void load('refresh');
+    },
+    [load]
+  );
+
+  const openSheet = useCallback((gig: FeedGig): void => {
+    setSheetGigId(gig.id);
+  }, []);
+
+  const closeSheet = useCallback((): void => {
+    setSheetGigId(null);
+  }, []);
+
+  // The sheet draws above the tab bar, so close it when the feed loses focus
+  // (e.g. a notification tap switches tabs underneath it).
+  useFocusEffect(useCallback(() => closeSheet, [closeSheet]));
+
+  const sheetGig = useMemo(
+    () => (sheetGigId ? (gigs.find((g) => g.id === sheetGigId) ?? null) : null),
+    [gigs, sheetGigId]
+  );
+
+  const refresh = useCallback((): void => {
+    void load('refresh');
+  }, [load]);
+
+  const filtered = filters.category !== null || filters.district !== null;
+
   if (!profile) return null;
+
+  const feedList = (
+    <Animated.FlatList
+      ref={listRef}
+      data={gigs}
+      keyExtractor={(item) => item.id}
+      renderItem={({ item }) => (
+        <GigCard
+          gig={item}
+          onOpen={openSheet}
+          businessRating={businessRatings.get(item.business_id)}
+          onOpenBusiness={openBusiness}
+        />
+      )}
+      contentContainerStyle={styles.listContent}
+      onScroll={onListScroll}
+      scrollEventThrottle={16}
+      overScrollMode={USE_POMEGRANATE_REFRESH ? 'never' : 'auto'}
+      refreshControl={
+        USE_POMEGRANATE_REFRESH ? undefined : (
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={refresh}
+            tintColor={colors.primary}
+            colors={[colors.primary]}
+          />
+        )
+      }
+      ListEmptyComponent={
+        <View style={styles.emptyWrap}>
+          {filtered ? (
+            <EmptyState
+              title={t('feed.emptyFilteredTitle')}
+              message={t('feed.emptyFilteredMessage')}
+              actionLabel={t('feed.clearFilters')}
+              onAction={() => applyFilters({ category: null, district: null })}
+            />
+          ) : (
+            <EmptyState
+              title={t('feed.emptyTitle')}
+              message={t('feed.emptyMessage')}
+            />
+          )}
+        </View>
+      }
+    />
+  );
+
+  const viewSwitch = (
+    <View style={styles.viewSwitch}>
+      <SegmentedControl
+        options={[
+          { value: 'open', label: t('browse.tabOpen') },
+          { value: 'applications', label: t('browse.tabApplications') },
+        ]}
+        value={view}
+        onChange={setView}
+      />
+    </View>
+  );
+
+  if (view === 'applications') {
+    return (
+      <View style={styles.screen}>
+        {viewSwitch}
+        <MyApplicationsList freelancerId={profile.id} />
+      </View>
+    );
+  }
+
   if (loading) return <LoadingView />;
 
   if (error && gigs.length === 0) {
@@ -146,7 +377,7 @@ export default function BrowseGigsScreen() {
       <View style={styles.centered}>
         <Text style={styles.errorMessage}>{error}</Text>
         <Button
-          title="Retry"
+          title={t('common.retry')}
           onPress={() => {
             void load('initial');
           }}
@@ -158,36 +389,76 @@ export default function BrowseGigsScreen() {
 
   return (
     <View style={styles.screen}>
+      {viewSwitch}
+      <RecentJobsTicker />
       {error ? (
         <View style={styles.errorBar}>
           <ErrorText message={error} />
         </View>
       ) : null}
-      <FlatList
-        data={gigs}
-        keyExtractor={(item) => item.id}
-        renderItem={({ item }) => (
-          <GigCard gig={item} pending={pendingId === item.id} onInterest={handleInterest} />
-        )}
-        contentContainerStyle={styles.listContent}
-        refreshControl={
-          <RefreshControl
-            refreshing={refreshing}
-            onRefresh={() => {
-              void load('refresh');
-            }}
-            tintColor={colors.primary}
-            colors={[colors.primary]}
+      <View style={styles.filters}>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.chipRow}
+          accessibilityLabel={t('feed.filterCategoryLabel')}
+        >
+          <Chip
+            label={t('feed.filterAllCategories')}
+            selected={filters.category === null}
+            onPress={() => applyFilters({ ...filters, category: null })}
           />
-        }
-        ListEmptyComponent={
-          <View style={styles.emptyWrap}>
-            <EmptyState
-              title="No open gigs right now"
-              message="Pull to refresh, or check back later."
+          {CATEGORIES.map((option) => (
+            <Chip
+              key={option.value}
+              label={option.label}
+              selected={filters.category === option.value}
+              onPress={() => applyFilters({ ...filters, category: option.value })}
             />
-          </View>
-        }
+          ))}
+        </ScrollView>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.chipRow}
+          accessibilityLabel={t('feed.filterDistrictLabel')}
+        >
+          <Chip
+            label={t('feed.filterAllDistricts')}
+            selected={filters.district === null}
+            onPress={() => applyFilters({ ...filters, district: null })}
+          />
+          {districtOptions.map((d) => (
+            <Chip
+              key={d}
+              label={districtLabel(d)}
+              icon={d === ownDistrict ? 'location' : undefined}
+              accessibilityLabel={
+                d === ownDistrict ? t('feed.ownDistrictLabel', { district: districtLabel(d) }) : undefined
+              }
+              selected={filters.district === d}
+              onPress={() => applyFilters({ ...filters, district: d })}
+            />
+          ))}
+        </ScrollView>
+      </View>
+      {USE_POMEGRANATE_REFRESH ? (
+        <PomegranateRefresh
+          refreshing={refreshing}
+          onRefresh={refresh}
+          scrollY={scrollY}
+          listRef={listRef}
+        >
+          {feedList}
+        </PomegranateRefresh>
+      ) : (
+        feedList
+      )}
+      <GigSheet
+        gig={sheetGig}
+        pending={sheetGig !== null && pendingId === sheetGig.id}
+        onInterest={handleInterest}
+        onDismiss={closeSheet}
       />
     </View>
   );
@@ -196,6 +467,9 @@ export default function BrowseGigsScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
   listContent: { flexGrow: 1, padding: spacing.md },
+  viewSwitch: { paddingHorizontal: spacing.md, paddingTop: spacing.md },
+  filters: { paddingTop: spacing.sm, gap: spacing.sm },
+  chipRow: { gap: spacing.sm, paddingHorizontal: spacing.md },
   errorBar: { paddingHorizontal: spacing.md, paddingTop: spacing.md },
   emptyWrap: { flexGrow: 1, justifyContent: 'center' },
   card: {
@@ -208,8 +482,19 @@ const styles = StyleSheet.create({
   },
   cardTitle: { fontSize: fontSizes.lg, fontWeight: '700', color: colors.text },
   cardMeta: { fontSize: fontSizes.md, color: colors.textMuted, marginTop: spacing.xs },
+  cardMetaRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm },
+  cardMetaPressed: { opacity: 0.7 },
+  cardRating: { marginTop: spacing.xs },
   cardSmall: { fontSize: fontSizes.sm, color: colors.textMuted, marginTop: spacing.xs },
-  cardAction: { marginTop: spacing.md },
+  cardDescription: { fontSize: fontSizes.md, color: colors.text, marginTop: spacing.sm },
+  cardFooter: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: spacing.md,
+  },
+  cardMore: { flexDirection: 'row', alignItems: 'center', gap: 2 },
+  cardMoreText: { fontSize: fontSizes.sm, fontWeight: '600', color: colors.primary },
   centered: {
     flex: 1,
     alignItems: 'center',

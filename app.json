@@ -1,8 +1,12 @@
 {
   "expo": {
-    "name": "Freelanza",
-    "slug": "freelanza",
+    "name": "Nar",
+    "slug": "nar",
+    "scheme": "nar",
     "version": "1.0.0",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -10,6 +14,8 @@
       "supportsTablet": true
     },
     "android": {
+      "package": "com.muradguluzade.nar",
+      "versionCode": 1,
       "adaptiveIcon": {
         "backgroundColor": "#F2ECD9",
         "foregroundImage": "./assets/android-icon-foreground.png",
@@ -22,7 +28,25 @@
       "favicon": "./assets/favicon.png"
     },
     "plugins": [
-      "expo-secure-store"
+      "expo-secure-store",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 200,
+          "resizeMode": "contain",
+          "backgroundColor": "#F2ECD9"
+        }
+      ],
+      "expo-localization",
+      "expo-font",
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/android-icon-monochrome.png",
+          "color": "#B54834"
+        }
+      ]
     ]
   }
 }

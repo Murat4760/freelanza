@@ -1,9 +1,10 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import { FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useAuth } from '../../context/AuthContext';
-import { ensureConversation } from '../../lib/conversations';
+import { formatDate, formatTime, t } from '../../i18n';
+import { friendlyError } from '../../lib/errors';
 import { supabase } from '../../lib/supabase';
 import { colors, fontSizes, radii, spacing } from '../../theme';
 import type { ConversationListItem, ConversationSummary } from '../../types/models';
@@ -11,15 +12,13 @@ import type { MessagesStackParamList } from '../../types/navigation';
 import EmptyState from '../../components/EmptyState';
 import ErrorText from '../../components/ErrorText';
 import LoadingView from '../../components/LoadingView';
+import RollingNumber from '../../components/RollingNumber';
 
 type Props = NativeStackScreenProps<MessagesStackParamList, 'ConversationsList'>;
 
-function formatTime(iso: string): string {
-  const date = new Date(iso);
-  const isToday = date.toDateString() === new Date().toDateString();
-  return isToday
-    ? date.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
-    : date.toLocaleDateString();
+function formatTimestamp(iso: string): string {
+  const isToday = new Date(iso).toDateString() === new Date().toDateString();
+  return isToday ? formatTime(iso) : formatDate(iso);
 }
 
 function ConversationRow({
@@ -43,7 +42,7 @@ function ConversationRow({
             {item.other_party_name}
           </Text>
           {item.last_message_at ? (
-            <Text style={styles.time}>{formatTime(item.last_message_at)}</Text>
+            <Text style={styles.time}>{formatTimestamp(item.last_message_at)}</Text>
           ) : null}
         </View>
         <Text style={styles.gigTitle} numberOfLines={1}>
@@ -53,33 +52,20 @@ function ConversationRow({
           style={[styles.preview, item.unread_count > 0 && styles.previewUnread]}
           numberOfLines={1}
         >
-          {item.last_message ?? 'No messages yet — say hello.'}
+          {item.last_message ?? t('conversations.noMessagesPreview')}
         </Text>
       </View>
       {item.unread_count > 0 ? (
         <View style={styles.unreadDot}>
-          <Text style={styles.unreadDotText}>
-            {item.unread_count > 9 ? '9+' : item.unread_count}
-          </Text>
+          <RollingNumber
+            value={item.unread_count}
+            fontSize={fontSizes.sm}
+            color={colors.primaryText}
+            accessibilityLabel={t('conversations.unreadLabel', { count: item.unread_count })}
+          />
         </View>
       ) : null}
     </Pressable>
-  );
-}
-
-async function reconcileFreelancerConversations(freelancerId: string): Promise<void> {
-  // Best-effort: covers the case where the insert in BrowseGigsScreen's
-  // handleInterest failed silently (e.g. offline tap) — no-op if all
-  // matches already have a conversation row (unique constraint + ignoreDuplicates).
-  const { data } = await supabase
-    .from('interests')
-    .select('gig_id, gigs(business_id)')
-    .eq('freelancer_id', freelancerId);
-  const rows = (data ?? []) as unknown as { gig_id: string; gigs: { business_id: string } | null }[];
-  await Promise.all(
-    rows
-      .filter((row) => row.gigs)
-      .map((row) => ensureConversation(row.gig_id, row.gigs!.business_id, freelancerId))
   );
 }
 
@@ -91,14 +77,12 @@ export default function ConversationsListScreen({ navigation }: Props) {
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(
-    async (mode: 'initial' | 'refresh'): Promise<void> => {
+    async (mode: 'focus' | 'refresh'): Promise<void> => {
       if (!profile) return;
+      // `loading` starts true and the first load clears it. Later focus
+      // refetches stay silent, so coming back from a chat doesn't swap the
+      // list for a spinner and lose the scroll position.
       if (mode === 'refresh') setRefreshing(true);
-      else setLoading(true);
-
-      if (profile.role === 'freelancer') {
-        await reconcileFreelancerConversations(profile.id);
-      }
 
       const { data, error: loadError } = await supabase
         .from('conversation_summaries')
@@ -106,13 +90,22 @@ export default function ConversationsListScreen({ navigation }: Props) {
         .order('last_message_at', { ascending: false, nullsFirst: false });
 
       if (loadError) {
-        setError(loadError.message);
+        setError(friendlyError(loadError));
         setLoading(false);
         setRefreshing(false);
         return;
       }
 
-      const summaries = (data ?? []) as unknown as ConversationSummary[];
+      // T12: hide chats with people the caller blocked (own blocks rows only;
+      // being blocked shows up inside the chat instead). Best-effort: if this
+      // lookup fails the list still loads.
+      const { data: blockRows } = await supabase.from('blocks').select('blocked_id');
+      const blockedIds = new Set(
+        ((blockRows ?? []) as { blocked_id: string }[]).map((row) => row.blocked_id)
+      );
+      const summaries = ((data ?? []) as unknown as ConversationSummary[]).filter(
+        (s) => !blockedIds.has(profile.role === 'business' ? s.freelancer_id : s.business_id)
+      );
       const otherIds = Array.from(
         new Set(
           summaries.map((s) => (profile.role === 'business' ? s.freelancer_id : s.business_id))
@@ -126,7 +119,7 @@ export default function ConversationsListScreen({ navigation }: Props) {
           .select('id, full_name')
           .in('id', otherIds);
         if (profileError) {
-          setError(profileError.message);
+          setError(friendlyError(profileError));
           setLoading(false);
           setRefreshing(false);
           return;
@@ -142,7 +135,7 @@ export default function ConversationsListScreen({ navigation }: Props) {
           return {
             ...s,
             other_party_id: otherId,
-            other_party_name: names.get(otherId) ?? 'Unknown',
+            other_party_name: names.get(otherId) ?? t('conversations.unknownName'),
           };
         })
       );
@@ -153,15 +146,12 @@ export default function ConversationsListScreen({ navigation }: Props) {
     [profile]
   );
 
-  useEffect(() => {
-    void load('initial');
-  }, [load]);
-
-  // Re-fetch on focus so unread counts / new matches show up when returning
-  // from a chat thread or the browse-gigs tab.
+  // Also the initial load: the first focus fires on mount. Re-fetching on
+  // every focus makes unread counts / new matches show up when returning from
+  // a chat thread or the browse-gigs tab.
   useFocusEffect(
     useCallback(() => {
-      void load('initial');
+      void load('focus');
     }, [load])
   );
 
@@ -205,11 +195,11 @@ export default function ConversationsListScreen({ navigation }: Props) {
         ListEmptyComponent={
           <View style={styles.emptyWrap}>
             <EmptyState
-              title="No conversations yet"
+              title={t('conversations.emptyTitle')}
               message={
                 profile.role === 'business'
-                  ? 'Once a freelancer expresses interest in your gig, you can message them here.'
-                  : "Tap \"I'm Interested\" on a gig to start a conversation with the business."
+                  ? t('conversations.emptyBusiness')
+                  : t('conversations.emptyFreelancer')
               }
             />
           </View>
@@ -261,5 +251,4 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  unreadDotText: { color: colors.primaryText, fontSize: fontSizes.sm, fontWeight: '700' },
 });

@@ -1,37 +1,59 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import Badge from '../../components/Badge';
 import Button from '../../components/Button';
 import ErrorText from '../../components/ErrorText';
 import LoadingView from '../../components/LoadingView';
+import { RatingInline } from '../../components/Stars';
+import { formatDate, t } from '../../i18n';
 import { categoryLabel } from '../../lib/categories';
+import { friendlyError } from '../../lib/errors';
+
+import { useRatings } from '../../lib/ratings';
 import { supabase } from '../../lib/supabase';
 import { colors, fontSizes, radii, spacing } from '../../theme';
-import type { Gig, InterestRow } from '../../types/models';
+import type { Gig, InterestRow, ProfileRating } from '../../types/models';
 import type { BusinessStackParamList } from '../../types/navigation';
 
 type Props = NativeStackScreenProps<BusinessStackParamList, 'GigDetail'>;
 
-function formatDate(iso: string): string {
-  return new Date(iso).toLocaleDateString();
-}
-
-function InterestItem({ interest }: { interest: InterestRow }) {
+function InterestItem({
+  interest,
+  rating,
+  onPress,
+}: {
+  interest: InterestRow;
+  rating: ProfileRating | undefined;
+  onPress: (interest: InterestRow) => void;
+}) {
   return (
-    <View style={styles.interestRow}>
+    <Pressable
+      accessibilityRole="button"
+      accessibilityHint={t('publicProfile.openHint')}
+      onPress={() => onPress(interest)}
+      style={({ pressed }) => [styles.interestRow, pressed && styles.interestRowPressed]}
+    >
       <Ionicons name="person-circle-outline" size={22} color={colors.textMuted} />
       <View style={styles.interestBody}>
         {/* V1 shows names only — contact details are a future feature. */}
-        <Text style={styles.interestName}>{interest.profiles?.full_name ?? 'Freelancer'}</Text>
-        <Text style={styles.muted}>Interested on {formatDate(interest.created_at)}</Text>
+        <View style={styles.interestNameRow}>
+          <Text style={styles.interestName}>
+            {interest.profiles?.full_name ?? t('gigDetail.freelancerFallback')}
+          </Text>
+          <RatingInline rating={rating} />
+        </View>
+        <Text style={styles.muted}>
+          {t('gigDetail.interestedOn', { date: formatDate(interest.created_at) })}
+        </Text>
       </View>
-    </View>
+      <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
+    </Pressable>
   );
 }
 
-export default function GigDetailScreen({ route }: Props) {
+export default function GigDetailScreen({ route, navigation }: Props) {
   const { gigId } = route.params;
   const [gig, setGig] = useState<Gig | null>(null);
   const [interests, setInterests] = useState<InterestRow[]>([]);
@@ -47,17 +69,17 @@ export default function GigDetailScreen({ route }: Props) {
       supabase.from('gigs').select('*').eq('id', gigId).single(),
       supabase
         .from('interests')
-        .select('id, created_at, profiles:freelancer_id(full_name)')
+        .select('id, created_at, freelancer_id, profiles:freelancer_id(full_name)')
         .eq('gig_id', gigId)
         .order('created_at', { ascending: false }),
     ]);
     if (gigRes.error) {
-      setError(gigRes.error.message);
+      setError(friendlyError(gigRes.error));
       setLoading(false);
       return;
     }
     if (interestRes.error) {
-      setError(interestRes.error.message);
+      setError(friendlyError(interestRes.error));
       setLoading(false);
       return;
     }
@@ -70,6 +92,15 @@ export default function GigDetailScreen({ route }: Props) {
     void load();
   }, [load]);
 
+  const ratings = useRatings(interests.map((interest) => interest.freelancer_id));
+
+  const openApplicant = useCallback(
+    (interest: InterestRow) => {
+      navigation.navigate('PublicProfile', { userId: interest.freelancer_id, gigId });
+    },
+    [gigId, navigation]
+  );
+
   const closeGig = useCallback(async (): Promise<void> => {
     setClosing(true);
     setCloseError(null);
@@ -81,7 +112,7 @@ export default function GigDetailScreen({ route }: Props) {
       .select()
       .single();
     if (updateError) {
-      setCloseError(updateError.message);
+      setCloseError(friendlyError(updateError));
     } else {
       setGig(data as unknown as Gig);
     }
@@ -90,11 +121,15 @@ export default function GigDetailScreen({ route }: Props) {
 
   const confirmClose = useCallback(() => {
     Alert.alert(
-      'Close this gig?',
-      'Freelancers will no longer see it in their feed. It cannot be reopened from the app.',
+      t('gigDetail.closeConfirmTitle'),
+      t('gigDetail.closeConfirmMessage'),
       [
-        { text: 'Cancel', style: 'cancel' },
-        { text: 'Close gig', style: 'destructive', onPress: () => void closeGig() },
+        { text: t('common.cancel'), style: 'cancel' },
+        {
+          text: t('gigDetail.closeConfirmAction'),
+          style: 'destructive',
+          onPress: () => void closeGig(),
+        },
       ]
     );
   }, [closeGig]);
@@ -104,8 +139,8 @@ export default function GigDetailScreen({ route }: Props) {
   if (error || !gig) {
     return (
       <View style={styles.centered}>
-        <Text style={styles.errorText}>{error ?? 'Gig not found.'}</Text>
-        <Button title="Retry" onPress={() => void load()} style={styles.retryButton} />
+        <Text style={styles.errorText}>{error ?? t('gigDetail.notFound')}</Text>
+        <Button title={t('common.retry')} onPress={() => void load()} style={styles.retryButton} />
       </View>
     );
   }
@@ -116,7 +151,7 @@ export default function GigDetailScreen({ route }: Props) {
       <Text style={styles.title}>{gig.title}</Text>
       <View style={styles.metaRow}>
         <Badge
-          label={gig.status === 'open' ? 'Open' : 'Closed'}
+          label={gig.status === 'open' ? t('gigDetail.statusOpen') : t('gigDetail.statusClosed')}
           tone={gig.status === 'open' ? 'open' : 'closed'}
         />
         <Text style={styles.muted}>{categoryLabel(gig.category)}</Text>
@@ -126,25 +161,36 @@ export default function GigDetailScreen({ route }: Props) {
 
       {gig.budget_note ? (
         <View style={styles.budgetBlock}>
-          <Text style={styles.muted}>Estimated budget (not a payment)</Text>
+          <Text style={styles.muted}>{t('gigDetail.budgetLabel')}</Text>
           <Text style={styles.budgetNote}>{gig.budget_note}</Text>
         </View>
       ) : null}
 
-      <Text style={styles.postedAt}>Posted {formatDate(gig.created_at)}</Text>
+      <Text style={styles.postedAt}>
+        {t('gigDetail.postedOn', { date: formatDate(gig.created_at) })}
+      </Text>
 
-      <Text style={styles.sectionHeader}>Interested freelancers ({interests.length})</Text>
+      <Text style={styles.sectionHeader}>
+        {t('gigDetail.interestedHeader', { count: interests.length })}
+      </Text>
       {interests.length === 0 ? (
-        <Text style={styles.muted}>No interest yet. Check back soon.</Text>
+        <Text style={styles.muted}>{t('gigDetail.noInterest')}</Text>
       ) : (
-        interests.map((interest) => <InterestItem key={interest.id} interest={interest} />)
+        interests.map((interest) => (
+          <InterestItem
+            key={interest.id}
+            interest={interest}
+            rating={ratings.get(interest.freelancer_id)}
+            onPress={openApplicant}
+          />
+        ))
       )}
 
       {gig.status === 'open' ? (
         <View style={styles.closeBlock}>
           <ErrorText message={closeError} />
           <Button
-            title="Close this gig"
+            title={t('gigDetail.closeButton')}
             variant="danger"
             loading={closing}
             disabled={closing}
@@ -152,9 +198,7 @@ export default function GigDetailScreen({ route }: Props) {
           />
         </View>
       ) : (
-        <Text style={styles.closedNote}>
-          This gig is closed and no longer appears to freelancers.
-        </Text>
+        <Text style={styles.closedNote}>{t('gigDetail.closedNote')}</Text>
       )}
     </ScrollView>
   );
@@ -219,8 +263,17 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: colors.border,
   },
+  interestRowPressed: {
+    opacity: 0.7,
+  },
   interestBody: {
     flex: 1,
+  },
+  interestNameRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: spacing.sm,
   },
   interestName: {
     fontSize: fontSizes.md,

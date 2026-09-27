@@ -8,7 +8,9 @@ import Button from '../../components/Button';
 import EmptyState from '../../components/EmptyState';
 import LoadingView from '../../components/LoadingView';
 import { useAuth } from '../../context/AuthContext';
+import { t } from '../../i18n';
 import { categoryLabel } from '../../lib/categories';
+import { friendlyError } from '../../lib/errors';
 import { supabase } from '../../lib/supabase';
 import { colors, fontSizes, radii, spacing } from '../../theme';
 import type { GigListRow, GigWithInterestCount } from '../../types/models';
@@ -27,13 +29,15 @@ function GigCard({ gig, onPress }: { gig: GigWithInterestCount; onPress: () => v
           {gig.title}
         </Text>
         <Badge
-          label={gig.status === 'open' ? 'Open' : 'Closed'}
+          label={gig.status === 'open' ? t('myGigs.statusOpen') : t('myGigs.statusClosed')}
           tone={gig.status === 'open' ? 'open' : 'closed'}
         />
       </View>
       <Text style={styles.cardCategory}>{categoryLabel(gig.category)}</Text>
       <Text style={styles.cardInterest}>
-        {gig.interest_count} interested
+        {t(gig.interest_count === 1 ? 'myGigs.interestCount.one' : 'myGigs.interestCount.other', {
+          count: gig.interest_count,
+        })}
       </Text>
     </Pressable>
   );
@@ -57,7 +61,7 @@ export default function MyGigsScreen({ navigation }: Props) {
       .eq('business_id', businessId)
       .order('created_at', { ascending: false });
     if (fetchError) {
-      setError(fetchError.message);
+      setError(friendlyError(fetchError));
     } else {
       const rows = (data ?? []) as unknown as GigListRow[];
       setGigs(
@@ -89,15 +93,15 @@ export default function MyGigsScreen({ navigation }: Props) {
     content = (
       <View style={styles.centered}>
         <Text style={styles.errorText}>{error}</Text>
-        <Button title="Retry" onPress={() => void load()} style={styles.retryButton} />
+        <Button title={t('common.retry')} onPress={() => void load()} style={styles.retryButton} />
       </View>
     );
   } else if (gigs.length === 0) {
     content = (
       <EmptyState
-        title="No gigs yet"
-        message="Post your first gig and local freelancers will find you."
-        actionLabel="Post a gig"
+        title={t('myGigs.emptyTitle')}
+        message={t('myGigs.emptyMessage')}
+        actionLabel={t('myGigs.postGig')}
         onAction={goToPostGig}
       />
     );
@@ -126,7 +130,7 @@ export default function MyGigsScreen({ navigation }: Props) {
         style={({ pressed }) => [styles.fab, pressed && styles.fabPressed]}
         onPress={goToPostGig}
         accessibilityRole="button"
-        accessibilityLabel="Post a gig"
+        accessibilityLabel={t('myGigs.postGig')}
       >
         <Ionicons name="add" size={28} color={colors.primaryText} />
       </Pressable>
