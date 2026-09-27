@@ -313,18 +313,21 @@ Status: `[ ]` todo · `[~]` in progress · `[x]` done (SHA) · `[!]` blocked (re
 
 ### Pre-launch hardening (added by Murad, 27 Sep 2026)
 
-- [~] **T30 Close the post-deletion token window** · needs: T13
+- [x] **T30 Close the post-deletion token window** · needs: T13 · 47fe3dd
+  - `current_user_not_deleted()` + one **restrictive** `*_deny_deleted_user` policy per RLS table (ANDed with the existing permissive policies, so nothing else changes; `for all` on purpose — one cross-cutting guard, not four drifting copies). Client-callable SECURITY DEFINER writers raise 42501, readers return nothing. "Not deleted" rather than "has a profile", so new users can still create theirs. Verified on local Postgres: the deleted user reads 0 rows from all 10 tables + both views, can't restore its profile, can't insert, RPCs refused; active users and brand-new users unaffected.
   - A deleted user's still-valid JWT (≤ 1 h after deletion) must not read or write anything: a `deleted_at IS NULL` check via a helper function used by policies (and by the SECURITY DEFINER RPCs, which bypass RLS). Assertions in `scripts/test-authz-v2.sh`.
 
-- [~] **T31 expo-updates** · needs: T04
+- [x] **T31 expo-updates** · needs: T04 · 6e4e87f
+  - `expo-updates` ~29.0.20; `runtimeVersion: { policy: 'appVersion' }`; `channel` development/preview/production in `eas.json`. `updates.url` is left for `eas update:configure` (needs the EAS project) — with no URL expo-updates stays disabled, so nothing breaks before then.
   - Install and configure `expo-updates`: `runtimeVersion` policy `appVersion`, EAS Update channels matching the `eas.json` profiles. EAS Update commands in section 5. (Native package — explicitly requested; needs a dev-client rebuild.)
 
-- [~] **T32 Pull-to-refresh fallback flag** · needs: T26
+- [x] **T32 Pull-to-refresh fallback flag** · needs: T26 · 3004d1e
+  - `USE_POMEGRANATE_REFRESH` at the top of `BrowseGigsScreen.tsx`; `false` → stock `RefreshControl`. Both values type-check and bundle. It's a JS-only change, so after T31 it can be flipped with an EAS Update, no rebuild.
   - One constant switches the feed from the pomegranate pull-to-refresh to the default `RefreshControl`, in case it misbehaves on real Android.
 
 ### Wrap-up
 
-- [ ] **T29 Final audit** · needs: all tasks above are `[x]` or `[!]` (incl. T30–T32)
+- [~] **T29 Final audit** · needs: all tasks above are `[x]` or `[!]` (incl. T30–T32)
   - Run `tsc`, `expo-doctor` and `expo export`.
   - Grep for leftover hardcoded strings outside `src/i18n`, for any `service_role` / secret patterns, and for `console.log`.
   - Make sure `supabase/schema.sql` matches the migrations.
@@ -380,6 +383,21 @@ Already known before the loop starts:
 **T27**
 - [ ] Apply `20260925130600_recent_jobs_view.sql`.
 
+**T30**
+- [ ] Apply `20260927120000_deny_deleted_users.sql`.
+- [ ] Re-run `scripts/seed-demo-data.sql` (adds the 10th demo account, frozen as deleted-but-not-banned, that the new T30 checks log in as), then `./scripts/test-authz-v2.sh` → expect 0 failures. Wipe all demo accounts before the public launch (cleanup block at the top of the seed file).
+
+**T31 (EAS Update)**
+- [ ] After `eas init`: `npx eas-cli@latest update:configure` — writes `updates.url` into `app.json`; commit it.
+- [ ] Rebuild once (expo-updates is native): `npx eas-cli@latest build --profile development -p android` (and `--profile preview` for testers).
+- [ ] Ship a JS-only fix without a rebuild:
+  ```
+  npx eas-cli@latest update --channel preview --environment preview --message "what changed"
+  npx eas-cli@latest update --channel production --environment production --message "what changed"
+  ```
+  `--environment` matters: it loads the EAS env vars, so `EXPO_PUBLIC_SUPABASE_*` get baked into the update (without them the app throws at start). The app downloads the update on launch and applies it on the next launch.
+- [ ] `runtimeVersion` = app `version`: an update only reaches builds with the same `version`. Whenever you add/upgrade a native package or change native config, bump `version` in `app.json` and rebuild; JS-only changes go out with `eas update`.
+
 **T07**
 - [ ] Apply `20260925130000_conversation_trigger.sql` (it also backfills conversations for every existing interest).
 
@@ -416,6 +434,9 @@ Already known before the loop starts:
 - T18: in the sheet tap İlgileniyorum → springs into a green "İlgini bildirdin ✓" pill, the check draws, seeds burst, buzz; reopening shows the pill without animation.
 - T26: pull the feed down from the top → seeds fill the pomegranate, it cracks with a thump past the threshold, seeds orbit until loaded; check that a pull on a short list doesn't open a card on release.
 - T27: with 3+ jobs completed in the last 30 days, a strip under the segments scrolls by itself; drag it sideways, it resumes after release.
+- T30: sign in with the same test account on two phones → delete the account on phone A → on phone B (still "signed in") pull to refresh the feed and try to send a message → nothing loads and nothing sends.
+- T31: after `update:configure` + a preview build: change any Turkish string, `eas update --channel preview --environment preview` → close and reopen the app twice → the new text shows.
+- T32: set `USE_POMEGRANATE_REFRESH = false` → pull the feed → the standard Android spinner (terracotta) instead of the pomegranate.
 - T15b: open a chat, tap the input → input bar and newest messages sit above the keyboard; airplane mode on, have the other side send two messages, airplane off and come back → both appear once, in order, and the unread badge clears.
 - T23: Değerlendir → tap star 4 → stars 1–4 pop in turn; slide a finger across the row → stars follow with a tick per change; submit still works.
 - T25: new user on role selection → press and hold a card (shrinks) → release: it grows with a terracotta border, the other fades, a tick, Continue slides up; Continue with empty name/ilçe shows inline errors.
