@@ -256,7 +256,7 @@ Status: `[ ]` todo · `[~]` in progress · `[x]` done (SHA) · `[!]` blocked (re
   - The toast system (sonner-native or custom per T04): slides in from the top with a spring. Replace transient `ErrorText` uses with it; keep field validation inline.
   - split (the ErrorText sweep touches every screen, so it waits until the P0 screen work has merged):
     - [x] **T16a** · 12fee8a · needs: T04 · `motion.ts`, `haptics.ts`, `Seeds`, custom toast + host in `App.tsx`
-    - [ ] **T16b** · needs: T15b, T16a · replace transient `ErrorText` uses with toasts
+    - [!] **T16b** · deferred to post-beta · needs: T15b, T16a · replace transient `ErrorText` uses with toasts
     - T16a API (for later tasks): `springs.ui` / `springs.pop` (both carry `mass: 1` — Reanimated 4's default mass is 4, which would make the plan's springs sluggish), `durations.{fast,base,slow}`, `fadeTiming` (uses `ReduceMotion.Never` so the reduced-motion fade isn't snapped to its end); `import * as haptics from '../lib/haptics'` → `tap/select/success/warning/heavy()`; `<Seeds mode="burst|confetti|bounce" trigger={n} onDone count size radius color style />`; `toast.show(msg, { tone, durationMs })`, `toast.error/success/info`, `toast.hide()`.
 
 - [x] **T17 Gig detail bottom sheet** · needs: T10, T16 · 79f501b
@@ -269,11 +269,11 @@ Status: `[ ]` todo · `[~]` in progress · `[x]` done (SHA) · `[!]` blocked (re
   - The button springs into a check pill (the width animates, the label crossfades, the SVG check draws via `strokeDashoffset`).
   - 6–8 seeds burst out and fade within 450 ms, with a `success` haptic.
 
-- [ ] **T19 Staggered lists** · needs: T16
+- [!] **T19 Staggered lists** · needs: T16 · deferred to post-beta
   - Feed, conversations and reviews: `FadeInDown.springify()` with a 35 ms × index delay, first 8 items only, first load only.
   - `FadeOut` on exit and `LinearTransition` for siblings.
 
-- [ ] **T20 Skeletons** · needs: T16
+- [!] **T20 Skeletons** · needs: T16 · deferred to post-beta
   - Card-shaped skeletons with an `expo-linear-gradient` shimmer (1.2 s loop) for the feed, conversations and profile. Keep a spinner only for the initial auth check.
 
 - [x] **T21 Chat alive** · needs: T15, T16 · 8b42e0e
@@ -307,13 +307,24 @@ Status: `[ ]` todo · `[~]` in progress · `[x]` done (SHA) · `[!]` blocked (re
   - `SECURITY DEFINER` function `recent_completed_jobs()` (not a definer view — Supabase's advisor flags those): exactly title/category/district/completed_at, last 30 days, max 20, deleted businesses excluded, authenticated only.
   - A thin auto-scrolling strip on top of the feed: "✓ Menü çekimi · Beylikdüzü · 2 gün önce" (menu shoot · Beylikdüzü · 2 days ago), built from **real** completed `job_completions` (this needs a `security_invoker` view exposing only title, category, district and completed_at; no names). It's draggable and resumes after release. Hidden when there are fewer than 3 items.
 
-- [ ] **T28 Heading typeface** · needs: T04
+- [!] **T28 Heading typeface** · needs: T04 · deferred to post-beta
   - Add one display face for headings only (for example Bricolage Grotesque via `@expo-google-fonts`, if the package exists; otherwise choose a comparable one). **Verify the ğ ş ı İ ç ö ü glyphs.** Body text stays on the system font.
   - Update the design-decision comment in `theme.ts`. Keep the palette; the terracotta accent is already pomegranate-adjacent.
 
+### Pre-launch hardening (added by Murad, 27 Sep 2026)
+
+- [~] **T30 Close the post-deletion token window** · needs: T13
+  - A deleted user's still-valid JWT (≤ 1 h after deletion) must not read or write anything: a `deleted_at IS NULL` check via a helper function used by policies (and by the SECURITY DEFINER RPCs, which bypass RLS). Assertions in `scripts/test-authz-v2.sh`.
+
+- [~] **T31 expo-updates** · needs: T04
+  - Install and configure `expo-updates`: `runtimeVersion` policy `appVersion`, EAS Update channels matching the `eas.json` profiles. EAS Update commands in section 5. (Native package — explicitly requested; needs a dev-client rebuild.)
+
+- [~] **T32 Pull-to-refresh fallback flag** · needs: T26
+  - One constant switches the feed from the pomegranate pull-to-refresh to the default `RefreshControl`, in case it misbehaves on real Android.
+
 ### Wrap-up
 
-- [ ] **T29 Final audit** · needs: all tasks above are `[x]` or `[!]`
+- [ ] **T29 Final audit** · needs: all tasks above are `[x]` or `[!]` (incl. T30–T32)
   - Run `tsc`, `expo-doctor` and `expo export`.
   - Grep for leftover hardcoded strings outside `src/i18n`, for any `service_role` / secret patterns, and for `console.log`.
   - Make sure `supabase/schema.sql` matches the migrations.
@@ -411,10 +422,5 @@ Already known before the loop starts:
 - T16a: nothing visible on its own — see T16b (error toasts slide in from the top, tap or swipe up to close) and T18 (seed burst).
 
 ---
-
-## 6b. Paused state (26 Sep 2026)
-
-Paused by the orchestrator to save Murad's usage. Everything above marked `[x]` is merged and pushed; nothing is half-done.
-Left: **T16b** (ErrorText → toasts), **T19** (staggered lists), **T20** (skeletons), **T28** (heading typeface), then **T29** (final audit + "Nar launch" PR). Suggested next run: one agent doing T16b → T19 → T20 → T28 sequentially (they all touch the same screens), then T29.
 
 ## 7. Final report (written by the loop at Finish)
